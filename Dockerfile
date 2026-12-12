@@ -36,10 +36,15 @@ RUN composer install --no-interaction --optimize-autoloader --no-dev --ignore-pl
 # Build frontend assets
 RUN npm install && npm run build
 
-# Set permissions
-RUN chown -R www-data:www-data storage bootstrap/cache \
+# Ensure storage directories exist and have proper permissions
+RUN mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+    && chown -R www-data:www-data storage bootstrap/cache \
     && chmod -R 775 storage bootstrap/cache
 
+# Expose HTTP port
 EXPOSE 80
 
-CMD ["frankenphp", "php-server", "-r", "public/"]
+# Environment variables for production FrankenPHP
+ENV FRANKENPHP_CONFIG="server { listen :80; root public/; }"
+
+CMD ["frankenphp", "run", "--config", "/etc/caddy/Caddyfile"]
