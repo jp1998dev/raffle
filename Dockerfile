@@ -1,6 +1,6 @@
 FROM dunglas/frankenphp:1.4-php8.4-alpine
 
-# Install build tools & libraries
+# Install system dependencies and PHP headers
 RUN apk add --no-cache \
     bash \
     git \
@@ -17,11 +17,11 @@ RUN apk add --no-cache \
     autoconf \
     linux-headers
 
-# Configure and install php extensions including GD
+# Install & configure extensions (including GD for phpspreadsheet)
 RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install -j$(nproc) gd pdo_mysql intl zip opcache
 
-# Get Composer
+# Fetch Composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
 WORKDIR /app
@@ -29,22 +29,19 @@ WORKDIR /app
 # Copy application files
 COPY . .
 
-# Install PHP dependencies ignoring ext-gd platform check
+# Set Composer environment & install dependencies ignoring platform checks
 ENV COMPOSER_ALLOW_SUPERUSER=1
 RUN composer install --no-interaction --optimize-autoloader --no-dev --ignore-platform-req=ext-gd
 
-# Build frontend assets
+# Compile Frontend Assets
 RUN npm install && npm run build
 
-# Ensure storage directories exist and have proper permissions
+# Ensure Laravel storage permissions exist
 RUN mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
     && chown -R www-data:www-data storage bootstrap/cache \
     && chmod -R 775 storage bootstrap/cache
 
-# Expose HTTP port
 EXPOSE 80
 
-# Environment variables for production FrankenPHP
-ENV FRANKENPHP_CONFIG="server { listen :80; root public/; }"
-
-CMD ["frankenphp", "run", "--config", "/etc/caddy/Caddyfile"]
+# Production startup command for FrankenPHP
+CMD ["frankenphp", "php-server", "-l", ":80", "-r", "public/"]
