@@ -1,6 +1,11 @@
 {
-  "$schema": "https://schema.railpack.com",
-  "deploy": {
-    "startCommand": "php artisan migrate --force && php artisan config:cache && php artisan route:cache && php artisan serve --host=0.0.0.0 --port=80"
+  "build": {
+    "cmds": [
+      "composer install --no-interaction --optimize-autoloader --no-dev --ignore-platform-reqs",
+      "npm install && npm run build"
+    ]
+  },
+  "run": {
+    "cmd": "php artisan serve --host=0.0.0.0 --port=80"
   }
 }
