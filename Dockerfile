@@ -1,6 +1,6 @@
 FROM dunglas/frankenphp:1.4-php8.4-alpine
 
-# Install lightweight system dependencies
+# Install system dependencies
 RUN apk add --no-cache \
     bash \
     git \
@@ -9,7 +9,7 @@ RUN apk add --no-cache \
     nodejs \
     npm
 
-# Fast pre-compiled PHP extensions
+# Fast pre-compiled PHP extensions (gd, pdo_mysql, intl, zip, opcache)
 COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
 RUN install-php-extensions gd pdo_mysql intl zip opcache
 
@@ -21,9 +21,9 @@ WORKDIR /app
 # Copy application files
 COPY . .
 
-# Install PHP dependencies with security audit bypass and platform override
+# Install PHP dependencies bypassing security advisory blocking
 ENV COMPOSER_ALLOW_SUPERUSER=1
-RUN composer install --no-interaction --optimize-autoloader --no-dev --no-audit --ignore-platform-req=ext-gd
+RUN composer install --no-interaction --optimize-autoloader --no-dev --no-security-blocking --ignore-platform-req=ext-gd
 
 # Compile frontend assets
 RUN npm install && npm run build
