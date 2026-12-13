@@ -30,9 +30,20 @@ RUN composer install --no-interaction --optimize-autoloader --no-dev --ignore-pl
 # Fix Laravel permissions
 RUN chown -R www-data:www-data /app/storage /app/bootstrap/cache
 
+# Environment variables
 ENV PORT=80
+ENV FRANKENPHP_CONFIG="listen :80"
 EXPOSE 80
 
-# Serve unencrypted HTTP on port 80; Traefik handles external routing
+# CRITICAL: Overwrite the Caddyfile so Caddy does NOT force HTTPS or redirects!
+RUN echo 'http://:80 {\n\
+    root * /app/public\n\
+    php_server\n\
+    file_server\n\
+    log {\n\
+        output stdout\n\
+    }\n\
+}' > /etc/caddy/Caddyfile
+
 ENTRYPOINT ["/usr/local/bin/frankenphp"]
-CMD ["php-server", "--listen", ":80", "--root", "/app/public"]
+CMD ["run", "--config", "/etc/caddy/Caddyfile"]
