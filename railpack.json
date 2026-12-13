@@ -1,7 +1,7 @@
 {
   "build": {
     "cmds": [
-      "composer install --no-interaction --optimize-autoloader --no-dev --ignore-platform-reqs",
+      "composer install --no-interaction --optimize-autoloader --no-dev --ignore-platform-req=ext-zip",
       "npm install && npm run build"
     ]
   },
