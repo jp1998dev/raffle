@@ -36,4 +36,4 @@ RUN chown -R www-data:www-data /app/storage /app/bootstrap/cache
 ENV PORT=80
 EXPOSE 80
 
-CMD ["frankenphp", "run", "--config", "/etc/caddy/Caddyfile"]
+CMD ["frankenphp", "run", "--config", "/etc/caddy/Caddyfile"]git add Dockerfile
