@@ -83,7 +83,7 @@
                     <button id="stop" type="button" disabled class="rounded-lg bg-rose-700 px-4 py-3 font-bold disabled:opacity-40">Stop and draw</button>
                 </div>
             </div>
-            <p class="fullscreen-hide text-sm text-emerald-300">The first shuffle validates the saved plan and locks roster details. Late check-ins can join the next shuffle. The next available prize is selected automatically.</p>
+            <p class="fullscreen-hide text-sm text-emerald-300">The first shuffle validates the saved plan and locks roster details. Late check-ins can join the next shuffle. Choose any available general prize; the President draw comes last.</p>
             <p class="text-sm text-emerald-300">Automatic stop waits for the selected time and for every name to appear. You can stop manually at any time.</p>
             <div id="president-options" class="hidden rounded-lg border border-amber-700 p-3 text-sm space-y-1">
                 <label><input id="include-general-winners" type="checkbox" checked> Return general-prize winners for the President / Grand Prize draw</label>

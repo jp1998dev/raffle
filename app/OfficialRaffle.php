@@ -55,14 +55,14 @@ class OfficialRaffle
             $before = $this->plannedQuotas($state);
             $remaining = $quotas;
             if ($state->locked_at !== null) {
-                $present = Participant::whereNotNull('source_employee_id')->where('is_registered', true)
+                $roster = Participant::whereNotNull('source_employee_id')
                     ->get(['employee_type', 'is_senior_core']);
-                $a = $present->where('employee_type', '1')->count();
-                $b = $present->where('employee_type', '2')->where('is_senior_core', false)->count();
-                $c = $present->where('employee_type', '2')->where('is_senior_core', true)->count();
+                $a = $roster->where('employee_type', '1')->where('is_senior_core', false)->count();
+                $b = $roster->where('employee_type', '2')->where('is_senior_core', false)->count();
+                $c = $roster->where('employee_type', '2')->where('is_senior_core', true)->count();
                 foreach (['general' => $a, 'newer' => $b, 'senior' => $c] as $group => $eligible) {
                     if (array_sum(array_column($quotas, $group)) > $eligible) {
-                        throw ValidationException::withMessages(['raffle' => 'Planned winners cannot exceed eligible checked-in employees in any group.']);
+                        throw ValidationException::withMessages(['raffle' => 'Planned winners cannot exceed eligible roster employees in any group.']);
                     }
                 }
                 $awarded = $this->awardedQuotas();
@@ -72,19 +72,6 @@ class OfficialRaffle
                             throw ValidationException::withMessages(['raffle' => 'Planned counts cannot be lower than recorded winners.']);
                         }
                         $remaining[$tier][$group] -= $awarded[$tier][$group];
-                    }
-                }
-                $prizes = $this->prizes()->where('confirmed', true);
-                $oldRemaining = json_decode($state->quotas, true, flags: JSON_THROW_ON_ERROR);
-                foreach ($remaining as $tier => $groups) {
-                    if (array_sum($groups) <= array_sum($oldRemaining[$tier])) {
-                        continue;
-                    }
-                    $earlierAvailable = $prizes->first(fn ($prize) => $prize->tier === $tier && $prize->awarded < $prize->quantity);
-                    if ($earlierAvailable && $prizes->contains(fn ($prize) => $prize->tier !== 'President' && $prize->awarded > 0
-                        && ($prize->unit_price > $earlierAvailable->unit_price
-                            || ($prize->unit_price == $earlierAvailable->unit_price && $prize->code > $earlierAvailable->code)))) {
-                        throw ValidationException::withMessages(['raffle' => 'Cannot add winners for an earlier prize after a later prize has been awarded.']);
                     }
                 }
             }
@@ -147,20 +134,6 @@ class OfficialRaffle
             if ($quantity < $awarded) {
                 throw ValidationException::withMessages(['raffle' => 'Quantity cannot be lower than the number already awarded.']);
             }
-            if ($quantity > $prize->quantity && $prize->tier !== 'President') {
-                $laterPrizeAwarded = DB::table('official_raffle_winners')
-                    ->join('prize_items', 'prize_items.id', '=', 'official_raffle_winners.prize_item_id')
-                    ->where('official_raffle_winners.round', 'general')
-                    ->where(function ($query) use ($prize): void {
-                        $query->where('prize_items.unit_price', '>', $prize->unit_price)
-                            ->orWhere(function ($query) use ($prize): void {
-                                $query->where('prize_items.unit_price', $prize->unit_price)->where('prize_items.code', '>', $prize->code);
-                            });
-                    })->exists();
-                if ($laterPrizeAwarded) {
-                    throw ValidationException::withMessages(['raffle' => 'Cannot add an earlier prize after a later prize has already been awarded.']);
-                }
-            }
             DB::table('prize_items')->where('id', $id)->update(['quantity' => $quantity, 'updated_at' => now()]);
             $this->recordEvent('prize_quantity_adjusted', $admin->id, [
                 'id' => $id, 'before' => $prize->quantity, 'after' => $quantity, 'awarded' => $awarded,
@@ -202,13 +175,6 @@ class OfficialRaffle
             $b = $present->where('employee_type', '2')->where('is_senior_core', false)->count();
             $c = $present->where('employee_type', '2')->where('is_senior_core', true)->count();
             $prizes = DB::table('prize_items')->where('confirmed', true)->orderBy('unit_price')->orderBy('code')->get();
-            $lastCommitment = $prizes->filter(fn ($item) => $item->tier === 'Commitment')->last();
-            $firstLoyalty = $prizes->first(fn ($item) => $item->tier === 'Loyalty');
-            if ($lastCommitment && $firstLoyalty &&
-                $prizes->search(fn ($item) => $item->id === $lastCommitment->id) >
-                $prizes->search(fn ($item) => $item->id === $firstLoyalty->id)) {
-                throw ValidationException::withMessages(['raffle' => 'Confirmed prize values must place all Commitment prizes before Loyalty prizes.']);
-            }
             $p = (int) $prizes->where('tier', 'Appreciation')->sum('quantity');
             $q = (int) $prizes->where('tier', 'Commitment')->sum('quantity');
             $r = (int) $prizes->where('tier', 'Loyalty')->sum('quantity');
@@ -219,9 +185,14 @@ class OfficialRaffle
                 $quotas = $this->quotas($a, $b, $c, $p, $r);
             } else {
                 $quotas = json_decode($state->quotas, true, flags: JSON_THROW_ON_ERROR);
-                foreach (['general' => $a, 'newer' => $b, 'senior' => $c] as $group => $eligible) {
+                $rosterCounts = [
+                    'general' => $roster->where('employee_type', '1')->where('is_senior_core', false)->count(),
+                    'newer' => $roster->where('employee_type', '2')->where('is_senior_core', false)->count(),
+                    'senior' => $roster->where('employee_type', '2')->where('is_senior_core', true)->count(),
+                ];
+                foreach ($rosterCounts as $group => $eligible) {
                     if (array_sum(array_column($quotas, $group)) > $eligible) {
-                        throw ValidationException::withMessages(['raffle' => 'Planned winners cannot exceed eligible checked-in employees in any group.']);
+                        throw ValidationException::withMessages(['raffle' => 'Planned winners cannot exceed eligible roster employees in any group.']);
                     }
                 }
                 foreach (['Appreciation' => $p, 'Commitment' => $q, 'Loyalty' => $r] as $tier => $available) {
@@ -280,9 +251,8 @@ class OfficialRaffle
             throw ValidationException::withMessages(['raffle' => 'The selected prize has insufficient confirmed stock or planned winners.']);
         }
         $nextGeneral = $prizes->first(fn ($item) => $item->tier !== 'President' && $item->awarded < $item->quantity);
-        if (($prize->tier !== 'President' && (! $nextGeneral || $nextGeneral->id !== $prize->id))
-            || ($prize->tier === 'President' && $nextGeneral)) {
-            throw ValidationException::withMessages(['raffle' => 'Draw general prizes in price and prize ID order before the President draw.']);
+        if ($prize->tier === 'President' && $nextGeneral) {
+            throw ValidationException::withMessages(['raffle' => 'Complete the general prize draws before the President draw.']);
         }
 
         return $prize;
@@ -436,17 +406,16 @@ class OfficialRaffle
                         'newer' => $eligible->where('employee_type', '2')->where('is_senior_core', false)->values(),
                         'senior' => $eligible->where('employee_type', '2')->where('is_senior_core', true)->values(),
                     ];
+                    $drawable = [];
                     foreach ($remaining as $name => $amount) {
-                        if ($amount > $pools[$name]->count()) {
-                            throw ValidationException::withMessages(['raffle' => 'Remaining eligible employees do not satisfy the locked quotas.']);
-                        }
+                        $drawable[$name] = min($amount, $pools[$name]->count());
                     }
-                    $total = array_sum($remaining);
+                    $total = array_sum($drawable);
                     if ($total < 1) {
-                        throw ValidationException::withMessages(['raffle' => 'No quota remains for this prize tier.']);
+                        throw ValidationException::withMessages(['raffle' => 'Not enough eligible participants remain for this prize tier.']);
                     }
                     $ticket = random_int(1, $total);
-                    foreach ($remaining as $name => $amount) {
+                    foreach ($drawable as $name => $amount) {
                         $ticket -= $amount;
                         if ($ticket <= 0) {
                             $group = $name;

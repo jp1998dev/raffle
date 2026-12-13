@@ -107,4 +107,64 @@ class ParticipantImportTest extends TestCase
         $this->assertStringContainsString('Reported service', $response->streamedContent());
         $this->assertStringContainsString('President status', $response->streamedContent());
     }
+
+    public function test_dashboard_refresh_shows_recent_check_ins_and_preserves_filters(): void
+    {
+        $this->freezeTime();
+        for ($i = 1; $i <= 16; $i++) {
+            Participant::create([
+                'source_employee_id' => (string) $i,
+                'name' => $i === 16 ? 'Newest <Employee>' : "Employee {$i}",
+                'employee_type' => '1',
+                'is_registered' => true,
+                'registered_at' => now()->subMinutes(16 - $i),
+            ]);
+        }
+        Participant::create(['source_employee_id' => '17', 'name' => 'Not Checked In', 'employee_type' => '1']);
+
+        $response = $this->actingAs($this->admin())
+            ->withHeader('X-Dashboard-Refresh', '1')
+            ->get(route('admin.dashboard', ['attendance' => 'registered', 'search' => 'Newest']));
+
+        $response->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertSeeInOrder(['Newest &lt;Employee&gt;', 'Employee 15'], false)
+            ->assertDontSee('Employee 1<', false)
+            ->assertDontSee('Newest <Employee>', false)
+            ->assertSee('16 / 17 Checked-In')
+            ->assertSee('1 matching employees')
+            ->assertSee('live-employee-results')
+            ->assertDontSee('<!DOCTYPE html>', false);
+    }
+
+    public function test_dashboard_refresh_requires_an_admin(): void
+    {
+        $this->withHeader('X-Dashboard-Refresh', '1')
+            ->get(route('admin.dashboard'))
+            ->assertRedirect(route('login'));
+
+        $this->actingAs(User::factory()->create())
+            ->withHeader('X-Dashboard-Refresh', '1')
+            ->get(route('admin.dashboard'))
+            ->assertForbidden();
+    }
+
+    public function test_dashboard_refresh_reflects_a_new_check_in(): void
+    {
+        $participant = Participant::create([
+            'source_employee_id' => '101',
+            'name' => 'New Attendee',
+            'employee_type' => '1',
+        ]);
+        $this->actingAs($this->admin());
+
+        $this->get(route('admin.dashboard'))->assertOk()->assertSee('0 / 1 Checked-In');
+        $this->postJson(route('participant.register'), ['id' => $participant->id])->assertOk()->assertJsonPath('success', true);
+        $this->withHeader('X-Dashboard-Refresh', '1')
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('1 / 1 Checked-In')
+            ->assertSee('New Attendee')
+            ->assertDontSee('Waiting for participants to join');
+    }
 }

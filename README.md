@@ -57,8 +57,8 @@ overwrite edited roster details.
 3. Enter and save planned counts before check-in in the full-roster planning table.
    The actual-winners table below reflects the saved counts. Edit the same planning
    table after a draw to revise them.
-   The plan must follow group eligibility and not exceed eligible checked-in
-   employees or confirmed prize quantities. Some attendees may not win, and some
+   The plan must follow group eligibility and not exceed the eligible roster or
+   confirmed prize quantities. Only checked-in employees can win. Some attendees may not win, and some
    prizes may remain unused. If no plan is saved, automatic allocation requires
    enough matching inventory for every attendee. Admins may later adjust the
    plan and confirmed prize quantities without reducing counts below recorded wins.
@@ -76,7 +76,7 @@ overwrite edited roster details.
    round, even if they are ineligible for the selected prize; the server selects
    winners only from that prize's eligible pool.
    Use Full screen for a simplified display; Escape or Exit full screen restores it.
-   General prizes must be drawn by unit value and prize ID; President prizes follow
+   General prizes can be drawn in any order; President prizes follow
    the general draw. Each attendee can win once in the general draw, and eligible
    category 2 attendees can also win once in the President draw. Use the President
    option to include or exclude previous general winners; excluding them may leave

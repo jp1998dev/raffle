@@ -89,8 +89,10 @@
                             ✨ RECENT REGISTRATIONS
                         </h3>
                         <p class="text-[10px] text-emerald-400 mt-1 mb-3">Attendees recently joined</p>
-                        <div class="space-y-2.5 max-h-80 overflow-y-auto pr-1">
-                            @forelse($firstRegistered ?? [] as $p)
+                        <p role="status" data-dashboard-refresh-status hidden></p>
+                        @fragment('recent-registrations')
+                        <div id="live-recent-registrations" class="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+                            @forelse($recentRegistered as $p)
                                 <div class="bg-emerald-950/60 border border-emerald-800/40 px-3.5 py-2.5 rounded-xl flex items-center justify-between text-xs transition hover:bg-emerald-900/40">
                                     <div>
                                         <div class="font-bold text-emerald-100">{{ $p->name }}</div>
@@ -104,13 +106,16 @@
                                 <div class="text-center py-12 text-emerald-500 text-sm italic">Waiting for participants to join...</div>
                             @endforelse
                         </div>
+                        @endfragment
                     </div>
                     <div class="mt-4 pt-3 border-t border-emerald-800/40">
                         <div class="bg-emerald-950/80 p-3 rounded-xl border border-emerald-800/60 text-center">
                             <span class="text-xs text-emerald-400 font-semibold block uppercase tracking-wider">Total Raffle Entries</span>
-                            <div class="text-3xl font-serif font-bold text-amber-200 mt-1">
+                            @fragment('modal-entries')
+                            <div id="live-modal-entries" class="text-3xl font-serif font-bold text-amber-200 mt-1">
                                 {{ $registeredCount }} <span class="text-sm font-sans text-emerald-400">Attendees Joined</span>
                             </div>
+                            @endfragment
                         </div>
                     </div>
                 </div>
@@ -177,9 +182,11 @@
                     <div class="mt-6 pt-3 border-t border-emerald-800/40">
                         <div class="bg-emerald-950/60 border border-emerald-800/40 p-3 rounded-xl text-center text-xs">
                             <span class="text-emerald-400 font-medium block">Total Registered Pool</span>
-                            <div class="text-base font-bold text-emerald-200 mt-1">
+                            @fragment('modal-pool')
+                            <div id="live-modal-pool" class="text-base font-bold text-emerald-200 mt-1">
                                 {{ $registeredCount }} / {{ $totalParticipants }} Checked-In
                             </div>
+                            @endfragment
                         </div>
                     </div>
                 </div>
@@ -190,6 +197,7 @@
     <!-- Main Dashboard Content -->
     <main class="max-w-7xl mx-auto px-6 mt-8 space-y-6 relative z-10">
 
+        <p role="status" data-dashboard-refresh-status hidden></p>
         @if(config('raffle.mode') === 'test')
             <div class="bg-red-800 text-white font-bold p-4 text-center" role="status">TEST MODE — results are not official</div>
         @endif
@@ -206,7 +214,8 @@
         @endif
 
         <!-- Stats Grid -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+        @fragment('dashboard-stats')
+        <div id="live-dashboard-stats" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
             <div class="bg-[#062415] border border-emerald-800/40 p-5 rounded-2xl flex items-center justify-between shadow-lg">
                 <div>
                     <p class="text-xs text-emerald-400/80 uppercase tracking-wider font-semibold">Total Pool (Uploaded)</p>
@@ -236,6 +245,7 @@
                 <span class="text-2xl bg-amber-950/30 p-2.5 rounded-xl text-amber-400">🏆</span>
             </div>
         </div>
+        @endfragment
 
         <!-- Raffle Hub -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -287,16 +297,22 @@
                     <h2 class="text-xl font-serif font-bold text-amber-200">Employee and attendee list</h2>
                     <p class="text-sm text-emerald-300">Browse imported employees or filter to everyone who has joined.</p>
                 </div>
-                <div class="flex flex-wrap gap-3 text-sm">
+                @fragment('employee-links')
+                <div id="live-employee-links" class="flex flex-wrap gap-3 text-sm">
                     <a class="underline text-amber-300" href="{{ route('admin.dashboard') }}#employee-list">All employees ({{ $totalParticipants }})</a>
                     <a class="underline text-amber-300" href="{{ route('admin.dashboard', ['attendance' => 'registered']) }}#employee-list">Registered attendees ({{ $registeredCount }})</a>
                 </div>
+                @endfragment
             </div>
+            @fragment('employee-lock')
+            <div id="live-employee-lock">
             @if($raffleState->locked_at)
                 <p class="text-sm text-amber-300">Roster edits are locked; late check-ins remain open and join the next shuffle.</p>
             @else
                 <p class="text-sm text-emerald-300">Edit roster details before the first shuffle. Check-in and winner records are preserved.</p>
             @endif
+            </div>
+            @endfragment
             <form method="GET" action="{{ route('admin.dashboard') }}#employee-list" class="flex flex-wrap gap-3 items-end">
                 <label class="text-sm">Search name, ID or designation
                     <input type="search" name="search" value="{{ $search }}" maxlength="100" class="block mt-1 rounded bg-emerald-950 border border-emerald-700 p-2 text-emerald-100">
@@ -309,6 +325,8 @@
                 </label>
                 <button class="rounded bg-emerald-700 px-4 py-2 font-semibold">Filter</button>
             </form>
+            @fragment('employee-results')
+            <div id="live-employee-results">
             <p class="text-xs text-emerald-300">{{ $employees->total() }} matching employees. General winner status does not prevent an eligible Category 2 employee from entering the President draw.</p>
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-sm">
@@ -332,10 +350,55 @@
                 </table>
             </div>
             {{ $employees->links() }}
+            </div>
+            @endfragment
         </section>
     </main>
 
     <script>
+        const liveDashboardIds = [
+            'live-recent-registrations', 'live-modal-entries', 'live-modal-pool',
+            'live-dashboard-stats', 'live-employee-links', 'live-employee-lock', 'live-employee-results',
+        ];
+
+        async function refreshDashboard() {
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 10000);
+            try {
+                const response = await fetch(window.location.pathname + window.location.search, {
+                    headers: {'X-Dashboard-Refresh': '1'},
+                    cache: 'no-store',
+                    signal: controller.signal,
+                });
+                if (!response.ok || response.redirected) throw new Error('Dashboard refresh failed.');
+                const updated = new DOMParser().parseFromString(await response.text(), 'text/html');
+                const fragments = liveDashboardIds.map(id => [document.getElementById(id), updated.getElementById(id)]);
+                if (fragments.some(([current, next]) => !current || !next)) throw new Error('Dashboard refresh returned an invalid response.');
+
+                fragments.forEach(([current, next]) => {
+                    if (current.contains(document.activeElement) || current.innerHTML === next.innerHTML) return;
+                    const scrollTop = current.scrollTop;
+                    current.innerHTML = next.innerHTML;
+                    current.scrollTop = scrollTop;
+                });
+                document.querySelectorAll('[data-dashboard-refresh-status]').forEach(status => {
+                    status.hidden = true;
+                    status.textContent = '';
+                });
+            } catch (error) {
+                console.error('Unable to refresh dashboard:', error);
+                document.querySelectorAll('[data-dashboard-refresh-status]').forEach(status => {
+                    status.textContent = 'Live updates unavailable. Retrying; reload the page if this continues.';
+                    status.hidden = false;
+                });
+            } finally {
+                clearTimeout(timeout);
+                setTimeout(refreshDashboard, 5000);
+            }
+        }
+
+        setTimeout(refreshDashboard, 5000);
+
         function toggleQRModal() {
             const modal = document.getElementById('qrModal');
             modal.classList.toggle('hidden');

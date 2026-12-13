@@ -3,11 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Participant;
-use App\Models\RaffleDraw;
 use App\OfficialRaffle;
 use App\ParticipantSpreadsheetImporter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -16,7 +16,7 @@ use Illuminate\View\View;
 class RaffleController extends Controller
 {
     // Admin Dashboard View
-    public function dashboard(Request $request, OfficialRaffle $raffle): View
+    public function dashboard(Request $request, OfficialRaffle $raffle): View|Response
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
@@ -36,20 +36,25 @@ class RaffleController extends Controller
         $registeredCount = Participant::whereNotNull('source_employee_id')->where('is_registered', true)->count();
         $totalWinners = DB::table('official_raffle_winners')->count();
 
-        $firstRegistered = Participant::whereNotNull('source_employee_id')->where('is_registered', true)
-            ->orderBy('registered_at', 'asc')
+        $recentRegistered = Participant::whereNotNull('source_employee_id')->where('is_registered', true)
+            ->orderByDesc('registered_at')->orderByDesc('id')
             ->take(15)
-            ->get();
+            ->get(['id', 'name', 'designation']);
 
-        $pastDraws = RaffleDraw::with('winners.participant')->latest()->get();
         $eligibleCount = Participant::whereNotNull('source_employee_id')->where('is_registered', true)->where('has_won', false)->count();
 
-        return view('admin.dashboard', compact(
+        $view = view('admin.dashboard', compact(
             'totalParticipants', 'registeredCount', 'totalWinners',
-            'pastDraws', 'eligibleCount', 'firstRegistered', 'employees', 'search', 'attendance'
+            'eligibleCount', 'recentRegistered', 'employees', 'search', 'attendance'
         ) + [
             'raffleState' => $raffle->state(),
         ]);
+
+        if ($request->header('X-Dashboard-Refresh') === '1') {
+            return response($view->fragments())->header('Cache-Control', 'no-store, private');
+        }
+
+        return $view;
     }
 
     public function editEmployee(int $id, OfficialRaffle $raffle): View

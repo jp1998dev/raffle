@@ -48,7 +48,7 @@ class OfficialRaffleController extends Controller
         foreach ($plannedQuotas as $tier => $groups) {
             $planFits = $planFits && array_sum($groups) <= $inventory[$tier];
         }
-        foreach ($preview['groups'] as $group => $eligible) {
+        foreach ($rosterPreview['groups'] as $group => $eligible) {
             $planFits = $planFits && array_sum(array_column($plannedQuotas, $group)) <= $eligible;
         }
         $winners = DB::table('official_raffle_winners')
@@ -91,7 +91,7 @@ class OfficialRaffleController extends Controller
         }
         $raffle->saveQuotas($request->user(), $quotas);
 
-        return back()->with('success', 'Planned quotas saved. Counts must not exceed eligible attendance or confirmed prize quantities.');
+        return back()->with('success', 'Planned quotas saved. Counts must not exceed eligible roster members or confirmed prize quantities.');
     }
 
     public function updatePrizeQuantity(Request $request, OfficialRaffle $raffle, int $id): RedirectResponse
@@ -184,11 +184,16 @@ class OfficialRaffleController extends Controller
             $group = $participant->employee_type === '1' ? 'general' : ($participant->is_senior_core ? 'senior' : 'newer');
 
             return $quotas[$prize->tier][$group] > 0;
-        })->map(fn ($participant) => [
+        });
+        $capacity = $round === 'president'
+            ? $participants->count()
+            : $participants->groupBy(fn ($participant) => $participant->employee_type === '1' ? 'general' : ($participant->is_senior_core ? 'senior' : 'newer'))
+                ->map(fn ($group, $name) => min($group->count(), $quotas[$prize->tier][$name]))->sum();
+        $participants = $participants->map(fn ($participant) => [
             'id' => $participant->id, 'name' => $participant->name, 'designation' => $participant->designation,
         ])->values();
 
-        return response()->json(['candidates' => $participants]);
+        return response()->json(['candidates' => $participants, 'draw_capacity' => $capacity]);
     }
 
     public function start(Request $request, OfficialRaffle $raffle): JsonResponse
@@ -212,7 +217,7 @@ class OfficialRaffleController extends Controller
             }
             $prize = $raffle->availablePrize((int) $validated['prize_id'], (int) $validated['count']);
             $response = $this->candidates($request, $raffle);
-            if (count($response->getData(true)['candidates']) < (int) $validated['count']) {
+            if ($response->getData(true)['draw_capacity'] < (int) $validated['count']) {
                 throw ValidationException::withMessages(['raffle' => 'Not enough eligible participants. Check the winner count and President winner-return option.']);
             }
 

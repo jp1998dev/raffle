@@ -29,22 +29,22 @@
             <li>Import the employee master from the <a class="underline text-amber-300" href="{{ route('admin.dashboard') }}#employee-list">dashboard</a>. Review names, categories and service flags before drawing.</li>
             <li>Employees check in using the registration link or QR code. Review the registered-attendee list on the dashboard.</li>
             <li>Add each purchased prize below with a unique ID, category, quantity and unit value. Tick <strong>Confirmed</strong> only for confirmed inventory.</li>
-            <li>Set and save planned winner counts in Full roster planning before or during check-in. Before drawing, counts must not exceed eligible attendees or confirmed stock.</li>
+            <li>Set and save planned winner counts in Full roster planning before or during check-in. Before drawing, counts must not exceed the eligible roster or confirmed stock.</li>
             <li>Open the draw screen and press Shuffle. The first shuffle validates the plan and locks roster details. Late check-ins can join the next shuffle. Plans and confirmed quantities can still be adjusted afterwards.</li>
         </ol>
         <div class="border-t border-emerald-800 pt-3 space-y-2 text-sm">
             <h3 class="font-bold text-amber-200">How eligibility and quotas work</h3>
             <p>Only checked-in employees participate. Category 1 receives Appreciation; Category 2 employees under 3 years receive Appreciation or Commitment; Category 2 employees with 3+ years core service receive Commitment or Loyalty.</p>
-            <p>Each planned group count must fit its eligible checked-in employees, and each tier's count must fit its confirmed prizes. Not every attendee needs to win.</p>
+            <p>Each planned group count must fit its eligible roster, and each tier's count must fit its confirmed prizes. Only checked-in employees can win; others can join a later shuffle.</p>
             <p>Example: 1 Category 1, 2 newer Category 2 and 2 senior Category 2 attendees need 2 Appreciation, 2 Commitment and 1 Loyalty prizes. The resulting quotas are 1 + 1 newer, 1 newer + 1 senior, and 1 senior respectively.</p>
-            <p>General prizes are drawn by unit value then prize ID, with Commitment before Loyalty. One general win is allowed per person. The separate President draw comes last and includes checked-in Category 2 employees; the draw screen controls whether general winners return. It allows one President win each. Excluding general winners can leave no eligible President candidates. The imported President status is displayed for review but does not restrict this draw.</p>
+            <p>General prizes can be drawn in any order. One general win is allowed per person. The separate President draw comes last and includes checked-in Category 2 employees; the draw screen controls whether general winners return. It allows one President win each. Excluding general winners can leave no eligible President candidates. The imported President status is displayed for review but does not restrict this draw.</p>
             <p>If a draw response is interrupted, use <strong>Retry saved draw</strong> in the same browser. Do not start a new draw until the result is confirmed. The developer must not operate the official draw.</p>
         </div>
     </section>
 
     <section class="rounded-2xl border border-emerald-800 bg-[#062415] p-5 space-y-4">
         <h2 class="text-lg font-bold text-amber-200">Inventory</h2>
-        <p class="text-sm text-emerald-300">Only confirmed items count. General prizes are drawn by unit price, then prize ID. President prizes are separate.</p>
+        <p class="text-sm text-emerald-300">Only confirmed items count. General prizes can be drawn in any order. President prizes are separate and drawn last.</p>
         @foreach($prizes as $prize)
             <div class="border border-emerald-800 rounded-xl p-3 space-y-2">
                 <form method="POST" action="{{ $state->locked_at ? route('admin.raffle.prizes.quantity', $prize->id) : route('admin.raffle.prizes.update', $prize->id) }}" class="grid grid-cols-1 md:grid-cols-6 gap-2 items-end">
@@ -128,7 +128,7 @@
             </table>
         </div>
         <button type="submit" class="rounded-lg bg-emerald-700 px-4 py-2 font-bold">Save planned counts</button>
-        <p class="text-xs text-emerald-300">Restricted cells are fixed at zero. After the first shuffle, counts cannot go below recorded winners or above eligible attendees; sufficient confirmed prizes are required before drawing.</p>
+        <p class="text-xs text-emerald-300">Restricted cells are fixed at zero. After the first shuffle, counts cannot go below recorded winners or above the eligible roster; sufficient confirmed prizes are required before drawing.</p>
         </form>
         <h3 class="font-bold text-amber-200">Planned allocation and actual winners</h3>
         <p class="text-sm text-emerald-300">Prize cells show <strong>winners drawn / saved planned quota</strong>. Save changes above to update this table.</p>
@@ -167,7 +167,7 @@
             </table>
         </div>
         @if($state->locked_at && !$planMatchesInventory)
-            <p class="text-sm text-amber-300">Check that planned counts do not exceed eligible attendees or confirmed prizes.</p>
+            <p class="text-sm text-amber-300">Check that at least one employee is checked in and planned counts do not exceed the eligible roster or confirmed prizes.</p>
         @endif
         <p class="text-xs text-emerald-300">President eligibility applies to checked-in Category 2 employees; including general winners is controlled on the draw screen. President prizes are not part of the general quota total.</p>
         <h3 class="font-bold text-amber-200">Recorded winners</h3>
@@ -206,7 +206,7 @@
                 @endforeach
             @endif
             @if(!$planMatchesInventory)
-                <p class="text-sm text-amber-300">Save planned counts if inventory does not cover every attendee. Counts must not exceed eligible attendance or confirmed inventory.</p>
+                <p class="text-sm text-amber-300">Save planned counts if inventory does not cover every attendee. Counts must not exceed the eligible roster or confirmed inventory.</p>
             @endif
         @endif
     </section>
