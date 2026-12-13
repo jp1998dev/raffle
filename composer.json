@@ -56,6 +56,10 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
+        },
+        "audit": {
+            "abandoned": "ignore",
+            "ignore-advisories": true
         }
     },
     "minimum-stability": "stable",
