@@ -21,9 +21,9 @@ WORKDIR /app
 # Copy application files
 COPY . .
 
-# Install PHP dependencies bypassing security advisory blocking
+# Install PHP dependencies matching Laravel 11
 ENV COMPOSER_ALLOW_SUPERUSER=1
-RUN composer install --no-interaction --optimize-autoloader --no-dev --no-security-blocking --ignore-platform-req=ext-gd
+RUN composer install --no-interaction --optimize-autoloader --no-dev --ignore-platform-req=ext-gd
 
 # Compile frontend assets
 RUN npm install && npm run build
