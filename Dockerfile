@@ -13,7 +13,7 @@ FROM dunglas/frankenphp:1.1-php8.2
 ADD https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/
 RUN chmod +x /usr/local/bin/install-php-extensions && \
     install-php-extensions zip && \
-    apt-get update && apt-get install -y --no-install-recommends unzip git && \
+    apt-get update && apt-get install -y --no-install-recommends unzip git curl && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -30,15 +30,15 @@ RUN composer install --no-interaction --optimize-autoloader --no-dev --ignore-pl
 # Fix Laravel permissions
 RUN chown -R www-data:www-data /app/storage /app/bootstrap/cache
 
-# Environment variables
 ENV PORT=80
-ENV FRANKENPHP_CONFIG="listen :80"
 EXPOSE 80
 
-# CRITICAL: Overwrite the Caddyfile so Caddy does NOT force HTTPS or redirects!
-RUN echo 'http://:80 {\n\
+# Write the correct FrankenPHP Caddyfile (no HTTPS auto-redirect loop, proper route block)
+RUN echo ':80 {\n\
     root * /app/public\n\
-    php_server\n\
+    route {\n\
+        php_server\n\
+    }\n\
     file_server\n\
     log {\n\
         output stdout\n\
