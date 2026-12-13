@@ -299,7 +299,8 @@ class OfficialRaffleTest extends TestCase
         $this->get(route('admin.raffle.settings'))->assertRedirect(route('login'));
         $approver = $this->admin(true, false);
         $this->actingAs($approver)->get(route('admin.raffle.settings'))->assertOk()->assertSee('Prize Configuration');
-        $this->get(route('admin.raffle.screen'))->assertOk()->assertSee('Shuffle');
+        $this->get(route('admin.raffle.screen'))->assertOk()->assertSee('Shuffle')
+            ->assertDontSee('Return general-prize winners for the President / Grand Prize draw');
         $this->post(route('admin.raffle.prizes.store'), [
             'code' => 'G001', 'name' => 'Gift', 'tier' => 'Appreciation', 'quantity' => 3,
             'unit_price' => '89.00', 'confirmed' => '1',

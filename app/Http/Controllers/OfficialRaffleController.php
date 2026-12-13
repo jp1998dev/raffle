@@ -218,7 +218,7 @@ class OfficialRaffleController extends Controller
             $prize = $raffle->availablePrize((int) $validated['prize_id'], (int) $validated['count']);
             $response = $this->candidates($request, $raffle);
             if ($response->getData(true)['draw_capacity'] < (int) $validated['count']) {
-                throw ValidationException::withMessages(['raffle' => 'Not enough eligible participants. Check the winner count and President winner-return option.']);
+                throw ValidationException::withMessages(['raffle' => 'Not enough eligible participants. Check the winner count and checked-in participants.']);
             }
 
             $round = $prize->tier === 'President' ? 'president' : 'general';

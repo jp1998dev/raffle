@@ -37,7 +37,7 @@
             <p>Only checked-in employees participate. Category 1 receives Appreciation; Category 2 employees under 3 years receive Appreciation or Commitment; Category 2 employees with 3+ years core service receive Commitment or Loyalty.</p>
             <p>Each planned group count must fit its eligible roster, and each tier's count must fit its confirmed prizes. Only checked-in employees can win; others can join a later shuffle.</p>
             <p>Example: 1 Category 1, 2 newer Category 2 and 2 senior Category 2 attendees need 2 Appreciation, 2 Commitment and 1 Loyalty prizes. The resulting quotas are 1 + 1 newer, 1 newer + 1 senior, and 1 senior respectively.</p>
-            <p>General prizes can be drawn in any order. One general win is allowed per person. The separate President draw comes last and includes checked-in Category 2 employees; the draw screen controls whether general winners return. It allows one President win each. Excluding general winners can leave no eligible President candidates. The imported President status is displayed for review but does not restrict this draw.</p>
+            <p>General prizes can be drawn in any order. One general win is allowed per person. The separate President draw comes last and includes checked-in Category 2 employees, including general winners. It allows one President win each. The imported President status is displayed for review but does not restrict this draw.</p>
             <p>If a draw response is interrupted, use <strong>Retry saved draw</strong> in the same browser. Do not start a new draw until the result is confirmed. The developer must not operate the official draw.</p>
         </div>
     </section>
@@ -169,7 +169,7 @@
         @if($state->locked_at && !$planMatchesInventory)
             <p class="text-sm text-amber-300">Check that at least one employee is checked in and planned counts do not exceed the eligible roster or confirmed prizes.</p>
         @endif
-        <p class="text-xs text-emerald-300">President eligibility applies to checked-in Category 2 employees; including general winners is controlled on the draw screen. President prizes are not part of the general quota total.</p>
+        <p class="text-xs text-emerald-300">President eligibility applies to checked-in Category 2 employees, including general winners. President prizes are not part of the general quota total.</p>
         <h3 class="font-bold text-amber-200">Recorded winners</h3>
         <div class="grid md:grid-cols-2 gap-3">
             @foreach([...$generalTiers, 'President'] as $tier)

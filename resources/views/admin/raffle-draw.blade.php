@@ -85,10 +85,6 @@
             </div>
             <p class="fullscreen-hide text-sm text-emerald-300">The first shuffle validates the saved plan and locks roster details. Late check-ins can join the next shuffle. Choose any available general prize; the President draw comes last.</p>
             <p class="text-sm text-emerald-300">Automatic stop waits for the selected time and for every name to appear. You can stop manually at any time.</p>
-            <div id="president-options" class="hidden rounded-lg border border-amber-700 p-3 text-sm space-y-1">
-                <label><input id="include-general-winners" type="checkbox" checked> Return general-prize winners for the President / Grand Prize draw</label>
-                <p class="text-emerald-300">Only checked-in Category 2 employees can enter. Previous President winners remain excluded. Turning this off may leave no candidates because general prizes cover all attendees.</p>
-            </div>
             <div id="error" role="alert" class="hidden rounded-lg border border-red-600 bg-red-950 p-3"></div>
             <a href="{{ route('admin.raffle.settings') }}" id="settings-help" class="hidden underline text-amber-300">Review prize settings and planned winner counts</a>
             <div id="status" role="status" class="text-center text-xl text-amber-200">Choose a prize to begin.</div>
@@ -188,8 +184,6 @@
         const nextName = document.getElementById('drum-next');
         const shufflingName = document.getElementById('shuffling-name');
         const shufflingDesignation = document.getElementById('shuffling-designation');
-        const presidentOptions = document.getElementById('president-options');
-        const includeGeneralWinners = document.getElementById('include-general-winners');
         const winners = document.getElementById('winners');
         const pendingKey = @json('idsc-raffle-pending-'.config('raffle.mode'));
         let requestId = @json((string) \Illuminate\Support\Str::uuid());
@@ -202,12 +196,11 @@
             autoStopOptions.classList.toggle('hidden', stopMode.value !== 'automatic');
         });
         const setControlsDisabled = disabled => {
-            prize.disabled = disabled; count.disabled = disabled; includeGeneralWinners.disabled = disabled;
+            prize.disabled = disabled; count.disabled = disabled;
             stopMode.disabled = disabled; autoStopSeconds.disabled = disabled;
         };
         const updateCount = () => {
             const remaining = Number(prize.selectedOptions[0]?.dataset.remaining || 0);
-            presidentOptions.classList.toggle('hidden', prize.selectedOptions[0]?.dataset.tier !== 'President');
             count.max = remaining;
             if (remaining && Number(count.value) > remaining) count.value = remaining;
             start.disabled = !remaining;
@@ -328,9 +321,9 @@
                 const data = await parse(await fetch(@json(route('admin.raffle.start')), {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content},
-                    body: JSON.stringify({prize_id: Number(prize.value), count: n, include_general_winners: includeGeneralWinners.checked, generation})
+                    body: JSON.stringify({prize_id: Number(prize.value), count: n, include_general_winners: true, generation})
                 }));
-                if (data.candidates.length < n) throw new Error('Not enough eligible participants. Check the winner count and President winner-return option.');
+                if (data.candidates.length < n) throw new Error('Not enough eligible participants. Check the winner count and checked-in participants.');
                 if (!Array.isArray(data.display_candidates) || data.display_candidates.length === 0) throw new Error('Unable to load the names for the shuffle.');
                 if (!Number.isInteger(data.shuffle_id) || data.shuffle_id < 1) throw new Error('Unable to secure the shuffle. Please try again.');
                 generation = data.generation;
@@ -385,7 +378,7 @@
             shufflingName.textContent = 'Selecting winner…'; shufflingDesignation.textContent = '';
             previousName.textContent = ''; nextName.textContent = '';
             if (!localStorage.getItem(pendingKey)) {
-                localStorage.setItem(pendingKey, JSON.stringify({request_id: requestId, prize_id: Number(prize.value), count: Number(count.value), include_general_winners: includeGeneralWinners.checked, generation, shuffle_id: shuffleId}));
+                localStorage.setItem(pendingKey, JSON.stringify({request_id: requestId, prize_id: Number(prize.value), count: Number(count.value), include_general_winners: true, generation, shuffle_id: shuffleId}));
             }
             submitPending();
         });

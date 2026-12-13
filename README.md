@@ -78,10 +78,9 @@ overwrite edited roster details.
    Use Full screen for a simplified display; Escape or Exit full screen restores it.
    General prizes can be drawn in any order; President prizes follow
    the general draw. Each attendee can win once in the general draw, and eligible
-   category 2 attendees can also win once in the President draw. Use the President
-   option to include or exclude previous general winners; excluding them may leave
-   no eligible candidates. The
-   option is recorded in the audit and cannot change when retrying a saved draw.
+   category 2 attendees can also win once in the President draw, including previous
+   general winners. The pool choice is recorded in the audit and cannot change
+   when retrying a saved draw.
    The next available prize is selected automatically, including President after
    the general draw. The drumroll plays while shuffling and winner music starts at
    0:31 when results appear. A local file can optionally replace the drumroll until
