@@ -94,4 +94,63 @@ class AdminAuthenticationTest extends TestCase
 
         $this->assertFalse($user->fresh()->is_admin);
     }
+
+    public function test_interactive_seeder_creates_an_admin_with_a_hashed_password(): void
+    {
+        $this->artisan('db:seed', ['--class' => 'InteractiveAdminSeeder', '--force' => true])
+            ->expectsQuestion('Admin email', 'admin@example.test')
+            ->expectsQuestion('Admin password', 'example-test-password')
+            ->expectsOutput('Admin account created.')
+            ->assertSuccessful();
+
+        $user = User::where('email', 'admin@example.test')->firstOrFail();
+        $this->assertTrue($user->is_admin);
+        $this->assertTrue(Hash::check('example-test-password', $user->password));
+    }
+
+    public function test_interactive_seeder_does_not_change_an_existing_account(): void
+    {
+        $user = User::factory()->create(['password' => 'original-test-password']);
+
+        try {
+            $this->artisan('db:seed', ['--class' => 'InteractiveAdminSeeder', '--force' => true])
+                ->expectsQuestion('Admin email', $user->email)
+                ->run();
+            $this->fail('Seeding an existing account must fail.');
+        } catch (\RuntimeException $exception) {
+            $this->assertStringContainsString('already exists', $exception->getMessage());
+        }
+
+        $this->assertFalse($user->fresh()->is_admin);
+        $this->assertTrue(Hash::check('original-test-password', $user->fresh()->password));
+    }
+
+    public function test_interactive_seeder_rejects_an_invalid_email(): void
+    {
+        try {
+            $this->artisan('db:seed', ['--class' => 'InteractiveAdminSeeder', '--force' => true])
+                ->expectsQuestion('Admin email', 'not-an-email')
+                ->run();
+            $this->fail('Seeding an invalid email must fail.');
+        } catch (\RuntimeException $exception) {
+            $this->assertStringContainsString('valid admin email', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('users', 0);
+    }
+
+    public function test_interactive_seeder_rejects_an_empty_password(): void
+    {
+        try {
+            $this->artisan('db:seed', ['--class' => 'InteractiveAdminSeeder', '--force' => true])
+                ->expectsQuestion('Admin email', 'admin@example.test')
+                ->expectsQuestion('Admin password', '')
+                ->run();
+            $this->fail('Seeding an empty password must fail.');
+        } catch (\RuntimeException $exception) {
+            $this->assertStringContainsString('password cannot be empty', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('users', 0);
+    }
 }
