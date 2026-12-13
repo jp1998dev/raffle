@@ -9,7 +9,7 @@ RUN npm run build
 # Stage 2: Production Container
 FROM dunglas/frankenphp:1.1-php8.2
 
-# Install zip extension with pre-compiled binary tool (takes 1 second)
+# Install zip extension with pre-compiled binary tool
 ADD https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/
 RUN chmod +x /usr/local/bin/install-php-extensions && \
     install-php-extensions zip && \
@@ -33,6 +33,6 @@ RUN chown -R www-data:www-data /app/storage /app/bootstrap/cache
 ENV PORT=80
 EXPOSE 80
 
-# Serve over HTTP port 80 so Coolify/Traefik reverse proxy can route traffic cleanly
+# Serve unencrypted HTTP on port 80; Traefik handles external routing
 ENTRYPOINT ["/usr/local/bin/frankenphp"]
 CMD ["php-server", "--listen", ":80", "--root", "/app/public"]
