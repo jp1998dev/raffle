@@ -33,6 +33,6 @@ RUN chown -R www-data:www-data /app/storage /app/bootstrap/cache
 ENV PORT=80
 EXPOSE 80
 
-# This syntax prevents /bin/sh syntax errors completely
+# Serve over HTTP port 80 so Coolify/Traefik reverse proxy can route traffic cleanly
 ENTRYPOINT ["/usr/local/bin/frankenphp"]
-CMD ["run", "--config", "/etc/caddy/Caddyfile"]
+CMD ["php-server", "--listen", ":80", "--root", "/app/public"]
