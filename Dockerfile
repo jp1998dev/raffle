@@ -9,7 +9,7 @@ RUN npm run build
 # Stage 2: Production Container
 FROM dunglas/frankenphp:1.1-php8.2
 
-# Install zip extension with pre-compiled binary tool
+# Install zip extension with pre-compiled binary tool and curl
 ADD https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/
 RUN chmod +x /usr/local/bin/install-php-extensions && \
     install-php-extensions zip && \
@@ -33,7 +33,7 @@ RUN chown -R www-data:www-data /app/storage /app/bootstrap/cache
 ENV PORT=80
 EXPOSE 80
 
-# Write the correct FrankenPHP Caddyfile (no HTTPS auto-redirect loop, proper route block)
+# Clean Caddyfile configured for HTTP on port 80
 RUN echo ':80 {\n\
     root * /app/public\n\
     route {\n\
