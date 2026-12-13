@@ -90,7 +90,7 @@ class OfficialRaffleTest extends TestCase
         $this->assertNotNull(DB::table('official_raffle_winners')->first()->eligible_ids);
     }
 
-    public function test_lock_allows_checkins_but_prevents_roster_and_inventory_changes(): void
+    public function test_lock_allows_checkins_but_prevents_roster_changes(): void
     {
         $approver = $this->admin(true, false);
         $present = $this->participant('1', '1', false);
@@ -101,11 +101,86 @@ class OfficialRaffleTest extends TestCase
         $csv = "ID,Employee name,Designation,Reported service,Category,3+ years core,President status\n1,Changed,Staff,1 year,1,No,Ineligible\n";
         $this->post(route('admin.upload-csv'), ['csv_file' => UploadedFile::fake()->createWithContent('roster.csv', $csv)])
             ->assertSessionHasErrors('raffle');
-        $this->post(route('admin.raffle.prizes.store'), [
-            'code' => 'NEW', 'name' => 'New', 'tier' => 'Appreciation', 'quantity' => 1, 'unit_price' => 1,
-        ])->assertSessionHasErrors('raffle');
         $this->assertSame('Employee 1', $present->fresh()->name);
         $this->assertTrue($notPresent->fresh()->is_registered);
+    }
+
+    public function test_admin_can_add_and_edit_prizes_after_shuffle_starts(): void
+    {
+        $admin = $this->admin(false, false);
+        $this->participant('1', '1', false);
+        $this->participant('2', '1', false);
+        $existing = $this->prize('A', 'Appreciation', 2, 10);
+        $this->actingAs($admin)->postJson(route('admin.raffle.start'), ['prize_id' => $existing, 'count' => 1])->assertOk();
+        $data = ['code' => 'NEW', 'name' => 'New', 'tier' => 'Appreciation', 'quantity' => 1, 'unit_price' => 1];
+
+        $this->actingAs(User::factory()->create())->post(route('admin.raffle.prizes.store'), $data)->assertForbidden();
+        $this->actingAs($admin)->post(route('admin.raffle.prizes.store'), $data)->assertSessionHasNoErrors();
+        $id = DB::table('prize_items')->where('code', 'NEW')->value('id');
+        $this->assertDatabaseHas('prize_items', ['id' => $id, 'confirmed' => false]);
+        $this->put(route('admin.raffle.prizes.update', $id), [...$data, 'name' => 'Updated', 'confirmed' => true])
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('prize_items', ['id' => $id, 'name' => 'Updated', 'confirmed' => true]);
+        $this->get(route('admin.raffle.settings'))->assertOk()
+            ->assertSee(route('admin.raffle.prizes.store'))->assertSee(route('admin.raffle.prizes.update', $id));
+        $shuffle = $this->postJson(route('admin.raffle.start'), ['prize_id' => $id, 'count' => 1])->assertOk()->json('shuffle_id');
+        $this->postJson(route('admin.raffle.draw'), [
+            'request_id' => (string) Str::uuid(), 'prize_id' => $id, 'count' => 1, 'shuffle_id' => $shuffle,
+        ])->assertOk()->assertJsonCount(1, 'winners');
+        $this->assertDatabaseHas('official_audit_events', ['action' => 'prize_saved', 'actor_id' => $admin->id]);
+    }
+
+    public function test_awarded_prize_identity_and_stock_are_protected_during_edits(): void
+    {
+        $admin = $this->admin(false, false);
+        $this->participant('1', '1', false);
+        $prize = $this->prize('A', 'Appreciation', 1, 10);
+        $this->actingAs($admin)->postJson(route('admin.raffle.start'), ['prize_id' => $prize, 'count' => 1])->assertOk();
+        $this->postJson(route('admin.raffle.draw'), [
+            'request_id' => (string) Str::uuid(), 'prize_id' => $prize, 'count' => 1,
+        ])->assertOk();
+        $data = ['code' => 'A', 'name' => 'A', 'tier' => 'Appreciation', 'quantity' => 1, 'unit_price' => 10, 'confirmed' => true];
+
+        foreach (['code' => 'B', 'name' => 'Changed', 'tier' => 'Commitment', 'quantity' => 0] as $field => $value) {
+            $this->put(route('admin.raffle.prizes.update', $prize), [...$data, $field => $value])->assertSessionHasErrors('raffle');
+        }
+        $this->put(route('admin.raffle.prizes.update', $prize), [...$data, 'quantity' => 2, 'unit_price' => 20, 'confirmed' => false])
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('prize_items', ['id' => $prize, 'code' => 'A', 'name' => 'A', 'tier' => 'Appreciation', 'quantity' => 2, 'confirmed' => false]);
+        $this->assertDatabaseCount('official_raffle_winners', 1);
+        $document = new \DOMDocument;
+        $this->assertTrue($document->loadHTML($this->get(route('admin.raffle.settings'))->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING));
+        $xpath = new \DOMXPath($document);
+        $form = $xpath->query('//form[@action="'.route('admin.raffle.prizes.update', $prize).'"]')->item(0);
+        $this->assertNotNull($form);
+        $this->assertTrue($xpath->query('.//input[@name="code"]', $form)->item(0)->hasAttribute('readonly'));
+        $this->assertTrue($xpath->query('.//input[@name="name"]', $form)->item(0)->hasAttribute('readonly'));
+        $this->assertSame('Appreciation', $xpath->query('.//input[@type="hidden"][@name="tier"]', $form)->item(0)->getAttribute('value'));
+    }
+
+    public function test_editing_selected_prize_requires_a_new_shuffle(): void
+    {
+        $admin = $this->admin(false, false);
+        $this->participant('1', '1', false);
+        $prize = $this->prize('A', 'Appreciation', 1, 10);
+        $shuffle = $this->actingAs($admin)->postJson(route('admin.raffle.start'), ['prize_id' => $prize, 'count' => 1])
+            ->assertOk()->json('shuffle_id');
+        $this->put(route('admin.raffle.prizes.update', $prize), [
+            'code' => 'A', 'name' => 'Updated', 'tier' => 'Appreciation', 'quantity' => 1, 'unit_price' => 10, 'confirmed' => true,
+        ])->assertSessionHasNoErrors();
+
+        $request = ['request_id' => (string) Str::uuid(), 'prize_id' => $prize, 'count' => 1, 'shuffle_id' => $shuffle];
+        $this->postJson(route('admin.raffle.draw'), $request)->assertUnprocessable()->assertJsonPath('draw_not_recorded', true);
+        $this->assertDatabaseCount('official_raffle_winners', 0);
+        $newShuffle = $this->postJson(route('admin.raffle.start'), ['prize_id' => $prize, 'count' => 1])->assertOk()->json('shuffle_id');
+        $this->put(route('admin.raffle.prizes.quantity', $prize), ['quantity' => 1])->assertSessionHasNoErrors();
+        $this->postJson(route('admin.raffle.draw'), [...$request, 'shuffle_id' => $newShuffle])->assertUnprocessable();
+        $finalShuffle = $this->postJson(route('admin.raffle.start'), ['prize_id' => $prize, 'count' => 1])->assertOk()->json('shuffle_id');
+        $completed = [...$request, 'shuffle_id' => $finalShuffle];
+        $winner = $this->postJson(route('admin.raffle.draw'), $completed)->assertOk()->json('winners.0.id');
+        $this->put(route('admin.raffle.prizes.quantity', $prize), ['quantity' => 2])->assertSessionHasNoErrors();
+        $this->postJson(route('admin.raffle.draw'), $completed)->assertOk()->assertJsonPath('winners.0.id', $winner);
+        $this->assertDatabaseCount('official_raffle_winners', 1);
     }
 
     public function test_late_checkin_joins_the_next_shuffle_not_the_active_draw(): void
@@ -416,11 +491,11 @@ class OfficialRaffleTest extends TestCase
         $this->assertContains($categoryOne->name, array_column($again->json('display_candidates'), 'name'));
     }
 
-    public function test_first_shuffle_rejects_plan_above_confirmed_stock_without_locking(): void
+    public function test_draws_use_available_stock_when_plan_exceeds_inventory_and_allow_late_checkins(): void
     {
         $admin = $this->admin(false, false);
-        $this->participant('1', '1', false);
-        $this->participant('2', '1', false);
+        $present = $this->participant('1', '1', false);
+        $late = $this->participant('2', '1', false, false);
         $prize = $this->prize('A', 'Appreciation', 1, 10);
         $plan = [
             'Appreciation' => ['general' => 2, 'newer' => 0, 'senior' => 0],
@@ -429,9 +504,48 @@ class OfficialRaffleTest extends TestCase
         ];
         $this->actingAs($admin)->post(route('admin.raffle.quotas'), ['quotas' => $plan])->assertSessionHasNoErrors();
 
-        $this->postJson(route('admin.raffle.start'), ['prize_id' => $prize, 'count' => 1])
-            ->assertUnprocessable()->assertJsonValidationErrors('raffle');
+        $this->postJson(route('admin.raffle.start'), ['prize_id' => $prize, 'count' => 2])
+            ->assertUnprocessable();
         $this->assertNull(DB::table('official_raffle_state')->value('locked_at'));
+        $shuffle = $this->postJson(route('admin.raffle.start'), ['prize_id' => $prize, 'count' => 1])
+            ->assertOk()->assertJsonPath('draw_capacity', 1)->json('shuffle_id');
+        $this->postJson(route('admin.raffle.draw'), [
+            'request_id' => (string) Str::uuid(), 'prize_id' => $prize, 'count' => 1, 'shuffle_id' => $shuffle,
+        ])->assertOk()->assertJsonPath('winners.0.id', $present->id);
+        $this->assertDatabaseCount('official_raffle_winners', 1);
+        $this->postJson(route('participant.register'), ['id' => $late->id])->assertOk()->assertJsonPath('success', true);
+        $this->postJson(route('admin.raffle.start'), ['prize_id' => $prize, 'count' => 1])->assertUnprocessable();
+
+        $this->put(route('admin.raffle.prizes.quantity', $prize), ['quantity' => 2])->assertSessionHasNoErrors();
+        $next = $this->postJson(route('admin.raffle.start'), ['prize_id' => $prize, 'count' => 1])
+            ->assertOk()->assertJsonPath('candidates.0.id', $late->id)->json('shuffle_id');
+        $this->postJson(route('admin.raffle.draw'), [
+            'request_id' => (string) Str::uuid(), 'prize_id' => $prize, 'count' => 1, 'shuffle_id' => $next,
+        ])->assertOk()->assertJsonPath('winners.0.id', $late->id);
+        $this->get(route('admin.raffle.settings'))->assertViewHas('plannedQuotas', $plan);
+        $this->assertDatabaseCount('official_raffle_winners', 2);
+    }
+
+    public function test_shortage_in_another_category_does_not_block_a_draw(): void
+    {
+        $admin = $this->admin(false, false);
+        $this->participant('1', '1', false);
+        $this->participant('2', '2', true);
+        $appreciation = $this->prize('A', 'Appreciation', 1, 10);
+        $plan = [
+            'Appreciation' => ['general' => 1, 'newer' => 0, 'senior' => 0],
+            'Commitment' => ['general' => 0, 'newer' => 0, 'senior' => 0],
+            'Loyalty' => ['general' => 0, 'newer' => 0, 'senior' => 1],
+        ];
+        $this->actingAs($admin)->post(route('admin.raffle.quotas'), ['quotas' => $plan])->assertSessionHasNoErrors();
+
+        $shuffle = $this->postJson(route('admin.raffle.start'), ['prize_id' => $appreciation, 'count' => 1])
+            ->assertOk()->json('shuffle_id');
+        $this->postJson(route('admin.raffle.draw'), [
+            'request_id' => (string) Str::uuid(), 'prize_id' => $appreciation, 'count' => 1, 'shuffle_id' => $shuffle,
+        ])->assertOk()->assertJsonCount(1, 'winners');
+        $this->get(route('admin.raffle.settings'))->assertViewHas('plannedQuotas', $plan);
+        $this->assertDatabaseCount('official_raffle_winners', 1);
     }
 
     public function test_separate_resets_archive_records_and_reject_stale_draws(): void
@@ -491,7 +605,7 @@ class OfficialRaffleTest extends TestCase
         $this->assertDatabaseHas('official_draw_batches', ['operator_id' => $admin->id]);
     }
 
-    public function test_saved_planned_quotas_must_match_inventory_and_are_locked_with_the_raffle(): void
+    public function test_saved_planned_quotas_are_locked_with_the_raffle(): void
     {
         $admin = $this->admin(false, false);
         $this->participant('1', '1', false);
@@ -509,9 +623,6 @@ class OfficialRaffleTest extends TestCase
         $this->actingAs($admin)->post(route('admin.raffle.quotas'), ['quotas' => $quotas])->assertSessionHasNoErrors();
         $this->get(route('admin.raffle.settings'))->assertOk()
             ->assertViewHas('plannedQuotas', $quotas)->assertViewHas('planMatchesInventory', false);
-        $this->post(route('admin.raffle.lock'), ['confirmed_review' => '1'])->assertSessionHasErrors('raffle');
-        $this->assertNull(DB::table('official_raffle_state')->value('locked_at'));
-
         $this->put(route('admin.raffle.prizes.update', $appreciation), [
             'code' => 'A', 'name' => 'A', 'tier' => 'Appreciation', 'quantity' => 2,
             'unit_price' => 10, 'confirmed' => true,
@@ -628,8 +739,8 @@ class OfficialRaffleTest extends TestCase
         $this->put(route('admin.raffle.prizes.quantity', $appreciation), ['quantity' => 0])->assertSessionHasErrors('raffle');
         $this->put(route('admin.raffle.prizes.quantity', $commitment), ['quantity' => 2])->assertSessionHasNoErrors();
         $this->put(route('admin.raffle.prizes.quantity', $loyalty), ['quantity' => 0])->assertSessionHasNoErrors();
-        $this->getJson(route('admin.raffle.candidates', ['prize_id' => $commitment]))->assertUnprocessable();
-        $this->postJson(route('admin.raffle.draw'), ['request_id' => (string) Str::uuid(), 'prize_id' => $commitment, 'count' => 1])
+        $this->getJson(route('admin.raffle.candidates', ['prize_id' => $commitment]))->assertOk()->assertJsonPath('draw_capacity', 1);
+        $this->postJson(route('admin.raffle.draw'), ['request_id' => (string) Str::uuid(), 'prize_id' => $commitment, 'count' => 2])
             ->assertUnprocessable()->assertJsonPath('draw_not_recorded', true);
         $this->postJson(route('admin.raffle.draw'), $draw)->assertOk()->assertJsonPath('winners.0.id', $winner);
 

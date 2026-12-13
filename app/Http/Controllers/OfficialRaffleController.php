@@ -91,7 +91,7 @@ class OfficialRaffleController extends Controller
         }
         $raffle->saveQuotas($request->user(), $quotas);
 
-        return back()->with('success', 'Planned quotas saved. Counts must not exceed eligible roster members or confirmed prize quantities.');
+        return back()->with('success', 'Planned quotas saved. Draws are limited by confirmed prize stock and eligible checked-in employees.');
     }
 
     public function updatePrizeQuantity(Request $request, OfficialRaffle $raffle, int $id): RedirectResponse
@@ -99,7 +99,7 @@ class OfficialRaffleController extends Controller
         $data = $request->validate(['quantity' => ['required', 'integer', 'min:0', 'max:10000']]);
         $raffle->updateLockedPrizeQuantity($request->user(), $id, (int) $data['quantity']);
 
-        return back()->with('success', 'Prize quantity updated. Make sure planned counts and inventory match before drawing.');
+        return back()->with('success', 'Prize quantity updated. Draws are limited by confirmed prize stock.');
     }
 
     public function savePrize(Request $request, OfficialRaffle $raffle, ?int $id = null): RedirectResponse
@@ -108,19 +108,26 @@ class OfficialRaffleController extends Controller
             'code' => ['required', 'string', 'max:40', Rule::unique('prize_items', 'code')->ignore($id)],
             'name' => ['required', 'string', 'max:255'],
             'tier' => ['required', Rule::in(['Appreciation', 'Commitment', 'Loyalty', 'President'])],
-            'quantity' => ['required', 'integer', 'min:1', 'max:10000'],
+            'quantity' => ['required', 'integer', $id === null ? 'min:1' : 'min:0', 'max:10000'],
             'unit_price' => ['required', 'numeric', 'min:0', 'max:9999999999', 'decimal:0,2'],
             'confirmed' => ['nullable', 'boolean'],
         ]);
         $data['confirmed'] = $request->boolean('confirmed');
         DB::transaction(function () use ($raffle, $data, $id, $request): void {
-            $raffle->assertUnlocked();
+            $raffle->state(true);
             if ($id === null) {
                 $id = DB::table('prize_items')->insertGetId([...$data, 'created_at' => now(), 'updated_at' => now()]);
                 $before = null;
             } else {
                 $before = DB::table('prize_items')->where('id', $id)->first();
                 abort_if(! $before, 404);
+                $awarded = DB::table('official_raffle_winners')->where('prize_item_id', $id)->count();
+                if ($data['quantity'] < $awarded) {
+                    throw ValidationException::withMessages(['raffle' => 'Quantity cannot be lower than the number already awarded.']);
+                }
+                if ($awarded > 0 && ($data['code'] !== $before->code || $data['name'] !== $before->name || $data['tier'] !== $before->tier)) {
+                    throw ValidationException::withMessages(['raffle' => 'The ID, name and category cannot be changed after this prize has been awarded.']);
+                }
                 DB::table('prize_items')->where('id', $id)->update([...$data, 'updated_at' => now()]);
             }
             $raffle->recordEvent('prize_saved', $request->user()->id, ['id' => $id, 'before' => $before, 'after' => $data]);
@@ -171,7 +178,6 @@ class OfficialRaffleController extends Controller
         ]);
         $state = $raffle->state();
         abort_if($state->locked_at === null, 422, 'Start the shuffle to lock the raffle.');
-        $raffle->assertDrawReady($state);
         $prize = $raffle->availablePrize((int) $validated['prize_id']);
         $round = $prize->tier === 'President' ? 'president' : 'general';
         $participants = $raffle->eligibleParticipants($round, $request->boolean('include_general_winners', true))

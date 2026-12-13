@@ -57,12 +57,17 @@ overwrite edited roster details.
 3. Enter and save planned counts before check-in in the full-roster planning table.
    The actual-winners table below reflects the saved counts. Edit the same planning
    table after a draw to revise them.
-   The plan must follow group eligibility and not exceed the eligible roster or
-   confirmed prize quantities. Only checked-in employees can win. Some attendees may not win, and some
+   The plan must follow group eligibility and not exceed the eligible roster.
+   Draws are limited by confirmed stock and checked-in eligible employees. When
+   stock is below the plan, groups share the available prizes and not every planned
+   winner can be drawn. Only checked-in employees can win. Some attendees may not win, and some
    prizes may remain unused. If no plan is saved, automatic allocation requires
    enough matching inventory for every attendee. Admins may later adjust the
-   plan and confirmed prize quantities without reducing counts below recorded wins.
-   Changes are audited; draws pause if planned counts exceed available inventory.
+   plan and prize inventory without reducing counts below recorded wins. Prizes can
+   be added or edited after drawing starts; awarded prize IDs, names and categories
+   cannot change. Refresh the draw screen after inventory changes. If the selected
+   prize changes during a shuffle, start a new shuffle.
+   Changes are audited; a shortage in one category does not block other draws.
 4. Open **Separate Raffle Screen** from the dashboard. Select the expected number
    of winners for the current prize, then shuffle and stop. The first shuffle
    validates the plan and locks roster edits and imports automatically. Late

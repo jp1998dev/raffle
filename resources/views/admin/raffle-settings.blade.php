@@ -29,13 +29,13 @@
             <li>Import the employee master from the <a class="underline text-amber-300" href="{{ route('admin.dashboard') }}#employee-list">dashboard</a>. Review names, categories and service flags before drawing.</li>
             <li>Employees check in using the registration link or QR code. Review the registered-attendee list on the dashboard.</li>
             <li>Add each purchased prize below with a unique ID, category, quantity and unit value. Tick <strong>Confirmed</strong> only for confirmed inventory.</li>
-            <li>Set and save planned winner counts in Full roster planning before or during check-in. Before drawing, counts must not exceed the eligible roster or confirmed stock.</li>
-            <li>Open the draw screen and press Shuffle. The first shuffle validates the plan and locks roster details. Late check-ins can join the next shuffle. Plans and confirmed quantities can still be adjusted afterwards.</li>
+            <li>Set and save planned winner counts in Full roster planning before or during check-in. Counts must not exceed the eligible roster.</li>
+            <li>Open the draw screen and press Shuffle. The first shuffle validates the plan and locks roster details. Late check-ins can join the next shuffle. Plans and prizes can still be adjusted afterwards.</li>
         </ol>
         <div class="border-t border-emerald-800 pt-3 space-y-2 text-sm">
             <h3 class="font-bold text-amber-200">How eligibility and quotas work</h3>
             <p>Only checked-in employees participate. Category 1 receives Appreciation; Category 2 employees under 3 years receive Appreciation or Commitment; Category 2 employees with 3+ years core service receive Commitment or Loyalty.</p>
-            <p>Each planned group count must fit its eligible roster, and each tier's count must fit its confirmed prizes. Only checked-in employees can win; others can join a later shuffle.</p>
+            <p>Each planned group count must fit its eligible roster. Draws are limited by confirmed stock and checked-in eligible employees; others can join a later shuffle. If stock is below the plan, groups share the available prizes and not every planned winner can be drawn.</p>
             <p>Example: 1 Category 1, 2 newer Category 2 and 2 senior Category 2 attendees need 2 Appreciation, 2 Commitment and 1 Loyalty prizes. The resulting quotas are 1 + 1 newer, 1 newer + 1 senior, and 1 senior respectively.</p>
             <p>General prizes can be drawn in any order. One general win is allowed per person. The separate President draw comes last and includes checked-in Category 2 employees, including general winners. It allows one President win each. The imported President status is displayed for review but does not restrict this draw.</p>
             <p>If a draw response is interrupted, use <strong>Retry saved draw</strong> in the same browser. Do not start a new draw until the result is confirmed. The developer must not operate the official draw.</p>
@@ -45,23 +45,23 @@
     <section class="rounded-2xl border border-emerald-800 bg-[#062415] p-5 space-y-4">
         <h2 class="text-lg font-bold text-amber-200">Inventory</h2>
         <p class="text-sm text-emerald-300">Only confirmed items count. General prizes can be drawn in any order. President prizes are separate and drawn last.</p>
+        <p class="text-sm text-emerald-300">Prizes can be added or edited after drawing starts. Awarded prize IDs, names and categories are fixed. Refresh the draw screen after inventory changes; if its selected prize changed during a shuffle, start a new shuffle.</p>
         @foreach($prizes as $prize)
             <div class="border border-emerald-800 rounded-xl p-3 space-y-2">
-                <form method="POST" action="{{ $state->locked_at ? route('admin.raffle.prizes.quantity', $prize->id) : route('admin.raffle.prizes.update', $prize->id) }}" class="grid grid-cols-1 md:grid-cols-6 gap-2 items-end">
+                <form method="POST" action="{{ route('admin.raffle.prizes.update', $prize->id) }}" class="grid grid-cols-1 md:grid-cols-6 gap-2 items-end">
                     @csrf @method('PUT')
-                    <label class="text-xs">Prize ID<input name="code" value="{{ $prize->code }}" required maxlength="40" @disabled($state->locked_at) class="w-full rounded bg-emerald-950 border border-emerald-700 p-2 text-sm"></label>
-                    <label class="text-xs">Item<input name="name" value="{{ $prize->name }}" required maxlength="255" @disabled($state->locked_at) class="w-full rounded bg-emerald-950 border border-emerald-700 p-2 text-sm"></label>
-                    <label class="text-xs">Prize category<select name="tier" @disabled($state->locked_at) class="w-full rounded bg-emerald-950 border border-emerald-700 p-2 text-sm">
+                    <label class="text-xs">Prize ID<input name="code" value="{{ $prize->code }}" required maxlength="40" @readonly($prize->awarded > 0) class="w-full rounded bg-emerald-950 border border-emerald-700 p-2 text-sm"></label>
+                    <label class="text-xs">Item<input name="name" value="{{ $prize->name }}" required maxlength="255" @readonly($prize->awarded > 0) class="w-full rounded bg-emerald-950 border border-emerald-700 p-2 text-sm"></label>
+                    <label class="text-xs">Prize category<select name="tier" @disabled($prize->awarded > 0) class="w-full rounded bg-emerald-950 border border-emerald-700 p-2 text-sm">
                         @foreach(['Appreciation', 'Commitment', 'Loyalty', 'President'] as $tier)
                             <option value="{{ $tier }}" @selected($prize->tier === $tier)>{{ $tier }}</option>
                         @endforeach
-                    </select></label>
-                    <label class="text-xs">Quantity<input type="number" name="quantity" value="{{ $prize->quantity }}" min="{{ $state->locked_at ? $prize->awarded : 1 }}" max="10000" required @disabled($state->locked_at && !$prize->confirmed) class="w-full rounded bg-emerald-950 border border-emerald-700 p-2 text-sm"></label>
-                    <label class="text-xs">Unit value (PHP)<input type="number" name="unit_price" value="{{ $prize->unit_price }}" min="0" step="0.01" required @disabled($state->locked_at) class="w-full rounded bg-emerald-950 border border-emerald-700 p-2 text-sm"></label>
+                    </select>@if($prize->awarded > 0)<input type="hidden" name="tier" value="{{ $prize->tier }}">@endif</label>
+                    <label class="text-xs">Quantity<input type="number" name="quantity" value="{{ $prize->quantity }}" min="{{ $prize->awarded }}" max="10000" required class="w-full rounded bg-emerald-950 border border-emerald-700 p-2 text-sm"></label>
+                    <label class="text-xs">Unit value (PHP)<input type="number" name="unit_price" value="{{ $prize->unit_price }}" min="0" step="0.01" required class="w-full rounded bg-emerald-950 border border-emerald-700 p-2 text-sm"></label>
                     <div class="flex gap-2 items-center text-xs">
-                        <label><input type="checkbox" name="confirmed" value="1" @checked($prize->confirmed) @disabled($state->locked_at)> Confirmed</label>
-                        @if(!$state->locked_at)<button class="bg-emerald-700 rounded px-3 py-2" type="submit">Save</button>@endif
-                        @if($state->locked_at && $prize->confirmed)<button class="bg-emerald-700 rounded px-3 py-2" type="submit">Update quantity</button>@endif
+                        <label><input type="checkbox" name="confirmed" value="1" @checked($prize->confirmed)> Confirmed</label>
+                        <button class="bg-emerald-700 rounded px-3 py-2" type="submit">Save</button>
                     </div>
                 </form>
                 <div class="flex items-center justify-between text-xs text-emerald-300">
@@ -72,7 +72,6 @@
                 </div>
             </div>
         @endforeach
-        @if(!$state->locked_at)
             <form method="POST" action="{{ route('admin.raffle.prizes.store') }}" class="grid grid-cols-1 md:grid-cols-6 gap-2 items-end border-t border-emerald-800 pt-4">
                 @csrf
                 <label class="text-xs">Prize ID<input name="code" required maxlength="40" class="w-full rounded bg-emerald-950 border border-emerald-700 p-2 text-sm"></label>
@@ -84,7 +83,6 @@
                 <label class="text-xs">Unit value (PHP)<input type="number" name="unit_price" min="0" step="0.01" required class="w-full rounded bg-emerald-950 border border-emerald-700 p-2 text-sm"></label>
                 <div class="flex gap-2 items-center text-xs"><label><input type="checkbox" name="confirmed" value="1"> Confirmed</label><button class="bg-amber-500 text-emerald-950 rounded px-3 py-2 font-bold">Add</button></div>
             </form>
-        @endif
     </section>
     <section class="rounded-2xl border border-emerald-800 bg-[#062415] p-5 space-y-4">
         <h2 class="text-lg font-bold text-amber-200">Prize allocation and winners by category</h2>
@@ -128,7 +126,7 @@
             </table>
         </div>
         <button type="submit" class="rounded-lg bg-emerald-700 px-4 py-2 font-bold">Save planned counts</button>
-        <p class="text-xs text-emerald-300">Restricted cells are fixed at zero. After the first shuffle, counts cannot go below recorded winners or above the eligible roster; sufficient confirmed prizes are required before drawing.</p>
+        <p class="text-xs text-emerald-300">Restricted cells are fixed at zero. After the first shuffle, counts cannot go below recorded winners or above the eligible roster. Each draw is limited by confirmed stock.</p>
         </form>
         <h3 class="font-bold text-amber-200">Planned allocation and actual winners</h3>
         <p class="text-sm text-emerald-300">Prize cells show <strong>winners drawn / saved planned quota</strong>. Save changes above to update this table.</p>
@@ -167,7 +165,7 @@
             </table>
         </div>
         @if($state->locked_at && !$planMatchesInventory)
-            <p class="text-sm text-amber-300">Check that at least one employee is checked in and planned counts do not exceed the eligible roster or confirmed prizes.</p>
+            <p class="text-sm text-amber-300">Check eligibility and confirmed stock. When stock is below the plan, only available prizes can be drawn.</p>
         @endif
         <p class="text-xs text-emerald-300">President eligibility applies to checked-in Category 2 employees, including general winners. President prizes are not part of the general quota total.</p>
         <h3 class="font-bold text-amber-200">Recorded winners</h3>
@@ -188,7 +186,7 @@
         <h2 class="text-lg font-bold text-amber-200">Draw readiness</h2>
         <p class="text-sm">Present: Category 1 {{ $preview['groups']['general'] }}, Category 2 under 3 years {{ $preview['groups']['newer'] }}, Category 2 3+ years {{ $preview['groups']['senior'] }}.</p>
         @if($state->locked_at)
-            <p>Locked at {{ $state->locked_at }}. Roster edits are closed, but late check-ins remain open and join the next shuffle. Plan and confirmed quantity adjustments are audited.</p>
+            <p>Locked at {{ $state->locked_at }}. Roster edits are closed, but late check-ins remain open and join the next shuffle. Plan and prize adjustments are audited.</p>
             @php($quotas = json_decode($state->quotas, true))
             <h3 class="font-bold">Remaining quotas</h3>
             @foreach($quotas as $tier => $groups)
@@ -206,7 +204,7 @@
                 @endforeach
             @endif
             @if(!$planMatchesInventory)
-                <p class="text-sm text-amber-300">Save planned counts if inventory does not cover every attendee. Counts must not exceed the eligible roster or confirmed inventory.</p>
+                <p class="text-sm text-amber-300">Save planned counts if inventory does not cover every attendee. Counts must not exceed the eligible roster; draws are limited by available confirmed prizes.</p>
             @endif
         @endif
     </section>

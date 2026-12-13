@@ -22,7 +22,7 @@ class OfficialRaffle
     public function assertUnlocked(): void
     {
         if ($this->state(true)->locked_at !== null) {
-            throw ValidationException::withMessages(['raffle' => 'The raffle is locked; the roster and inventory cannot be changed.']);
+            throw ValidationException::withMessages(['raffle' => 'This change is not allowed after the raffle starts.']);
         }
     }
 
@@ -141,18 +141,6 @@ class OfficialRaffle
         });
     }
 
-    public function assertDrawReady(stdClass $state): void
-    {
-        $quotas = json_decode($state->quotas, true, flags: JSON_THROW_ON_ERROR);
-        $prizes = $this->prizes()->where('confirmed', true);
-        foreach ($quotas as $tier => $groups) {
-            $remaining = (int) $prizes->where('tier', $tier)->sum(fn ($prize) => $prize->quantity - $prize->awarded);
-            if ($remaining < array_sum($groups)) {
-                throw ValidationException::withMessages(['raffle' => 'Confirmed prize quantities are below the planned winner counts. Update the plan or inventory before drawing.']);
-            }
-        }
-    }
-
     public function lock(User $approver): void
     {
         DB::transaction(function () use ($approver): void {
@@ -193,11 +181,6 @@ class OfficialRaffle
                 foreach ($rosterCounts as $group => $eligible) {
                     if (array_sum(array_column($quotas, $group)) > $eligible) {
                         throw ValidationException::withMessages(['raffle' => 'Planned winners cannot exceed eligible roster employees in any group.']);
-                    }
-                }
-                foreach (['Appreciation' => $p, 'Commitment' => $q, 'Loyalty' => $r] as $tier => $available) {
-                    if (array_sum($quotas[$tier]) > $available) {
-                        throw ValidationException::withMessages(['raffle' => 'Confirmed prize quantities are below the planned winner counts. Update the plan or inventory before drawing.']);
                     }
                 }
             }
@@ -371,13 +354,17 @@ class OfficialRaffle
                     || DB::table('official_audit_events')->where('action', 'shuffle_used')->where('details->shuffle_id', $shuffleId)->exists()) {
                     throw ValidationException::withMessages(['raffle' => 'The shuffle is invalid or has already been used. Start a new shuffle.']);
                 }
+                if (DB::table('official_audit_events')->where('id', '>', $shuffleId)
+                    ->whereIn('action', ['prize_saved', 'prize_quantity_adjusted'])
+                    ->where('details->id', $prizeId)->exists()) {
+                    throw ValidationException::withMessages(['raffle' => 'The selected prize was changed during the shuffle. Start a new shuffle.']);
+                }
                 $eligibleIds = $details['eligible_ids'];
             } elseif (DB::table('official_audit_events')->where('action', 'late_check_in')
                 ->where('details->generation', $state->generation)->exists()) {
                 throw ValidationException::withMessages(['raffle' => 'A late check-in occurred. Refresh the draw screen and start a new shuffle.']);
             }
 
-            $this->assertDrawReady($state);
             $prize = $this->availablePrize($prizeId, $count);
             $round = $prize->tier === 'President' ? 'president' : 'general';
             $quotas = json_decode($state->quotas, true, flags: JSON_THROW_ON_ERROR);
