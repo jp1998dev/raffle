@@ -1,27 +1,21 @@
 FROM dunglas/frankenphp:1.4-php8.4-alpine
 
-# Install build dependencies & system headers
+# Install lightweight runtime dependencies
 RUN apk add --no-cache \
     bash \
     git \
     unzip \
-    libzip-dev \
-    libpng-dev \
-    libjpeg-turbo-dev \
-    freetype-dev \
-    icu-dev \
     mariadb-client \
     nodejs \
-    npm \
-    build-base \
-    autoconf \
-    linux-headers
+    npm
 
-# Install & configure extensions (including gd, pdo_mysql, zip, intl, opcache)
-RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install -j$(nproc) gd pdo_mysql intl zip opcache
+# Use the official PHP Extension Installer for instant, pre-compiled extensions
+COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
 
-# Fetch latest composer
+# Installs gd (with JPEG/FreeType), pdo_mysql, intl, zip, opcache instantly
+RUN install-php-extensions gd pdo_mysql intl zip opcache
+
+# Fetch latest Composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
 WORKDIR /app
@@ -29,23 +23,23 @@ WORKDIR /app
 # Copy application files
 COPY . .
 
-# Install PHP dependencies ignoring platform check
+# Install PHP dependencies without dev dependencies
 ENV COMPOSER_ALLOW_SUPERUSER=1
 RUN composer install --no-interaction --optimize-autoloader --no-dev --ignore-platform-req=ext-gd
 
-# Compile frontend assets
-RUN npm install && npm run build
+# Install frontend dependencies and build Vite assets
+RUN npm ci || npm install
+RUN npm run build
 
-# Ensure storage and bootstrap permissions are set
+# Ensure Laravel storage permissions exist
 RUN mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
     && chown -R www-data:www-data storage bootstrap/cache \
     && chmod -R 775 storage bootstrap/cache
 
-# Tell FrankenPHP to serve ONLY plain HTTP on port 80 behind the Coolify reverse proxy
+# Serve plain HTTP on port 80 behind Coolify's reverse proxy
 ENV SERVER_NAME=":80"
 ENV FRANKENPHP_CONFIG="server { listen :80; root public/; }"
 
 EXPOSE 80
 
-# Start FrankenPHP with public/ as web root
 CMD ["frankenphp", "php-server", "-l", ":80", "-r", "public/"]
