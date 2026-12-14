@@ -151,8 +151,7 @@ class RaffleController extends Controller
             }
 
             if ($state->locked_at !== null && (! in_array($participant->employee_type, ['1', '2'], true)
-                || $participant->is_senior_core === null || ($participant->employee_type === '1' && $participant->is_senior_core)
-                || $participant->has_won)) {
+                || $participant->is_senior_core === null || ($participant->employee_type === '1' && $participant->is_senior_core))) {
                 throw ValidationException::withMessages(['raffle' => 'This employee needs an eligibility review before checking in.']);
             }
             $participant->update(['is_registered' => true, 'registered_at' => now()]);

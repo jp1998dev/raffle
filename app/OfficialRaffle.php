@@ -57,9 +57,9 @@ class OfficialRaffle
             if ($state->locked_at !== null) {
                 $roster = Participant::whereNotNull('source_employee_id')
                     ->get(['employee_type', 'is_senior_core']);
-                $a = $roster->where('employee_type', '1')->where('is_senior_core', false)->count();
-                $b = $roster->where('employee_type', '2')->where('is_senior_core', false)->count();
-                $c = $roster->where('employee_type', '2')->where('is_senior_core', true)->count();
+                $a = $roster->where('employee_type', '1')->whereStrict('is_senior_core', false)->count();
+                $b = $roster->where('employee_type', '2')->whereStrict('is_senior_core', false)->count();
+                $c = $roster->where('employee_type', '2')->whereStrict('is_senior_core', true)->count();
                 foreach (['general' => $a, 'newer' => $b, 'senior' => $c] as $group => $eligible) {
                     if (array_sum(array_column($quotas, $group)) > $eligible) {
                         throw ValidationException::withMessages(['raffle' => 'Planned winners cannot exceed eligible roster employees in any group.']);
@@ -153,15 +153,9 @@ class OfficialRaffle
                 'employee_type', 'is_senior_core', 'president_status', 'is_registered', 'has_won',
             ]);
             $present = $roster->where('is_registered', true);
-            if ($present->isEmpty() || $present->contains(fn ($p) => ! in_array($p->employee_type, ['1', '2'], true)
-                || $p->is_senior_core === null || ($p->employee_type === '1' && $p->is_senior_core)
-                || $p->has_won)) {
-                throw ValidationException::withMessages(['raffle' => 'Check attendance, employee categories, core flags, and existing legacy winner status before drawing.']);
-            }
-
-            $a = $present->where('employee_type', '1')->count();
-            $b = $present->where('employee_type', '2')->where('is_senior_core', false)->count();
-            $c = $present->where('employee_type', '2')->where('is_senior_core', true)->count();
+            $a = $present->where('employee_type', '1')->whereStrict('is_senior_core', false)->count();
+            $b = $present->where('employee_type', '2')->whereStrict('is_senior_core', false)->count();
+            $c = $present->where('employee_type', '2')->whereStrict('is_senior_core', true)->count();
             $prizes = DB::table('prize_items')->where('confirmed', true)->orderBy('unit_price')->orderBy('code')->get();
             $p = (int) $prizes->where('tier', 'Appreciation')->sum('quantity');
             $q = (int) $prizes->where('tier', 'Commitment')->sum('quantity');
@@ -174,9 +168,9 @@ class OfficialRaffle
             } else {
                 $quotas = json_decode($state->quotas, true, flags: JSON_THROW_ON_ERROR);
                 $rosterCounts = [
-                    'general' => $roster->where('employee_type', '1')->where('is_senior_core', false)->count(),
-                    'newer' => $roster->where('employee_type', '2')->where('is_senior_core', false)->count(),
-                    'senior' => $roster->where('employee_type', '2')->where('is_senior_core', true)->count(),
+                    'general' => $roster->where('employee_type', '1')->whereStrict('is_senior_core', false)->count(),
+                    'newer' => $roster->where('employee_type', '2')->whereStrict('is_senior_core', false)->count(),
+                    'senior' => $roster->where('employee_type', '2')->whereStrict('is_senior_core', true)->count(),
                 ];
                 foreach ($rosterCounts as $group => $eligible) {
                     if (array_sum(array_column($quotas, $group)) > $eligible) {
@@ -252,7 +246,14 @@ class OfficialRaffle
 
     public function eligibleParticipants(string $round, bool $includeGeneralWinners = true): Builder
     {
-        $query = $this->participantsWithoutRoundWin($round);
+        $query = $this->participantsWithoutRoundWin($round)
+            ->where(function (Builder $query): void {
+                $query->where(function (Builder $query): void {
+                    $query->where('employee_type', '1')->where('is_senior_core', false);
+                })->orWhere(function (Builder $query): void {
+                    $query->where('employee_type', '2')->whereIn('is_senior_core', [false, true]);
+                });
+            });
 
         if ($round === 'president') {
             $query->where('employee_type', '2');
@@ -390,8 +391,8 @@ class OfficialRaffle
                     $remaining = $quotas[$prize->tier];
                     $pools = [
                         'general' => $eligible->where('employee_type', '1')->values(),
-                        'newer' => $eligible->where('employee_type', '2')->where('is_senior_core', false)->values(),
-                        'senior' => $eligible->where('employee_type', '2')->where('is_senior_core', true)->values(),
+                        'newer' => $eligible->where('employee_type', '2')->whereStrict('is_senior_core', false)->values(),
+                        'senior' => $eligible->where('employee_type', '2')->whereStrict('is_senior_core', true)->values(),
                     ];
                     $drawable = [];
                     foreach ($remaining as $name => $amount) {

@@ -25,9 +25,9 @@ class OfficialRaffleController extends Controller
         $q = (int) $confirmed->where('tier', 'Commitment')->sum('quantity');
         $r = (int) $confirmed->where('tier', 'Loyalty')->sum('quantity');
         $makePreview = function (Collection $people) use ($raffle, $p, $q, $r): array {
-            $a = $people->where('employee_type', '1')->where('is_senior_core', false)->count();
-            $b = $people->where('employee_type', '2')->where('is_senior_core', false)->count();
-            $c = $people->where('employee_type', '2')->where('is_senior_core', true)->count();
+            $a = $people->where('employee_type', '1')->whereStrict('is_senior_core', false)->count();
+            $b = $people->where('employee_type', '2')->whereStrict('is_senior_core', false)->count();
+            $c = $people->where('employee_type', '2')->whereStrict('is_senior_core', true)->count();
 
             return [
                 'groups' => ['general' => $a, 'newer' => $b, 'senior' => $c],

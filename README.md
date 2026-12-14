@@ -62,7 +62,10 @@ overwrite edited roster details.
    stock is below the plan, groups share the available prizes and not every planned
    winner can be drawn. Only checked-in employees can win. Some attendees may not win, and some
    prizes may remain unused. If no plan is saved, automatic allocation requires
-   enough matching inventory for every attendee. Admins may later adjust the
+   enough matching inventory for every attendee with a valid category and core-service
+   flag. Invalid records do not block the draw but are excluded from the eligible pool.
+   An older-system winner flag does not exclude someone without a win in the current
+   raffle round. Admins may later adjust the
    plan and prize inventory without reducing counts below recorded wins. Prizes can
    be added or edited after drawing starts; awarded prize IDs, names and categories
    cannot change. Refresh the draw screen after inventory changes. If the selected

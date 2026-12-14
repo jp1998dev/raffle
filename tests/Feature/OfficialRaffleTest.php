@@ -101,6 +101,47 @@ class OfficialRaffleTest extends TestCase
         $this->assertSame(31, substr_count($response->getContent(), 'class="winner-slip font-semibold"'));
     }
 
+    public function test_shuffle_allows_legacy_winner_flags_and_excludes_invalid_employee_groups(): void
+    {
+        $admin = $this->admin(false, false);
+        $eligible = $this->participant('1', '1', false);
+        $eligible->update(['has_won' => true]);
+        $this->participant('2', '3', false);
+        $this->participant('3', '1', true);
+        $missingCore = $this->participant('4', '2', false);
+        $missingCore->update(['is_senior_core' => null]);
+        $prize = $this->prize('A', 'Appreciation', 1, 10);
+
+        $this->actingAs($admin)->get(route('admin.raffle.settings'))->assertOk()
+            ->assertViewHas('preview', fn ($preview) => $preview['invalid'] === 3
+                && $preview['groups'] === ['general' => 1, 'newer' => 0, 'senior' => 0]);
+
+        $shuffle = $this->actingAs($admin)->postJson(route('admin.raffle.start'), [
+            'prize_id' => $prize, 'count' => 1,
+        ])->assertOk()->assertJsonCount(1, 'candidates')
+            ->assertJsonPath('candidates.0.id', $eligible->id)
+            ->json('shuffle_id');
+
+        $this->postJson(route('admin.raffle.draw'), [
+            'request_id' => (string) Str::uuid(), 'prize_id' => $prize, 'count' => 1, 'shuffle_id' => $shuffle,
+        ])->assertOk()->assertJsonPath('winners.0.id', $eligible->id);
+        $this->assertDatabaseCount('official_raffle_winners', 1);
+    }
+
+    public function test_legacy_winner_can_check_in_after_the_raffle_is_locked(): void
+    {
+        $admin = $this->admin(false, false);
+        $this->participant('1', '1', false);
+        $late = $this->participant('2', '1', false, false);
+        $late->update(['has_won' => true]);
+        $prize = $this->prize('A', 'Appreciation', 1, 10);
+        $this->actingAs($admin)->postJson(route('admin.raffle.start'), ['prize_id' => $prize, 'count' => 1])->assertOk();
+
+        $this->postJson(route('participant.register'), ['id' => $late->id])
+            ->assertOk()->assertJsonPath('success', true);
+        $this->assertTrue($late->fresh()->is_registered);
+    }
+
     public function test_preflight_rejects_inventory_mismatch_and_non_admin_approval(): void
     {
         $approver = $this->admin(true, false);
