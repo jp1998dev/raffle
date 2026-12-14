@@ -63,6 +63,44 @@ class OfficialRaffleTest extends TestCase
             ->assertSee('id="prize" value="'.$prize.'" data-remaining="2"', false);
     }
 
+    public function test_draw_screen_loads_all_recorded_winners_into_the_jar(): void
+    {
+        $admin = $this->admin(false, false);
+        $prize = $this->prize('A', 'Appreciation', 32, 10);
+        $batchId = (string) Str::uuid();
+        $participants = [];
+
+        DB::table('official_draw_batches')->insert([
+            'id' => $batchId,
+            'prize_item_id' => $prize,
+            'operator_id' => $admin->id,
+            'requested' => 31,
+            'created_at' => now(),
+        ]);
+
+        for ($index = 1; $index <= 31; $index++) {
+            $participants[] = $this->participant((string) $index, '1', false);
+        }
+
+        foreach ($participants as $participant) {
+            DB::table('official_raffle_winners')->insert([
+                'participant_id' => $participant->id,
+                'prize_item_id' => $prize,
+                'batch_id' => $batchId,
+                'round' => 'general',
+                'group_name' => 'general',
+                'eligible_ids' => '[]',
+                'quotas_before' => null,
+                'created_at' => now(),
+            ]);
+        }
+
+        $response = $this->actingAs($admin)->get(route('admin.raffle.screen'))->assertOk();
+
+        $response->assertSee('Employee 1')->assertSee('Employee 31');
+        $this->assertSame(31, substr_count($response->getContent(), 'class="winner-slip font-semibold"'));
+    }
+
     public function test_preflight_rejects_inventory_mismatch_and_non_admin_approval(): void
     {
         $approver = $this->admin(true, false);
@@ -94,7 +132,10 @@ class OfficialRaffleTest extends TestCase
 
         $request = ['request_id' => (string) Str::uuid(), 'prize_id' => $appreciation, 'count' => 1];
         $first = $this->postJson(route('admin.raffle.draw'), $request)->assertOk()->json('winners');
-        $this->postJson(route('admin.raffle.draw'), $request)->assertOk()->assertJsonPath('winners.0.id', $first[0]['id']);
+        $winnerId = DB::table('official_raffle_winners')->where('batch_id', $request['request_id'])->value('id');
+        $this->postJson(route('admin.raffle.draw'), $request)->assertOk()
+            ->assertJsonPath('winners.0.id', $first[0]['id'])
+            ->assertJsonPath('winners.0.winner_id', $winnerId);
         $this->postJson(route('admin.raffle.draw'), [...$request, 'prize_id' => $commitment])->assertUnprocessable();
         $this->assertDatabaseCount('official_raffle_winners', 1);
         foreach ([$commitment, $loyalty, $president] as $prize) {

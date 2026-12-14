@@ -15,6 +15,11 @@
         .drum-name { font-size: clamp(1.25rem, 3vw, 2rem); font-weight: 700; line-height: 1.15; }
         .drum-designation { font-size: .875rem; }
         .raffle-drum.is-spinning .drum-edge { animation: drum-motion .2s linear infinite alternate; }
+        .winner-jar { position: relative; display: flex; flex-direction: column; min-height: 18rem; height: min(62vh, 34rem); padding: 1.5rem 1rem 1rem; border: 4px solid #d5bd71; border-radius: 2rem 2rem 2.8rem 2.8rem; background: linear-gradient(90deg, rgba(255,255,255,.52), rgba(208,255,234,.18) 15%, rgba(19,80,56,.18) 50%, rgba(255,255,255,.3) 87%, rgba(255,255,255,.5)); box-shadow: inset 12px 0 20px rgba(255,255,255,.18), inset -12px 0 20px rgba(7,48,34,.2), 0 12px 20px rgba(0,0,0,.25); color: #063b28; }
+        .winner-jar::after { position: absolute; z-index: 0; top: 1.25rem; bottom: 1rem; left: 8%; width: .55rem; border-radius: 9999px; background: rgba(255,255,255,.32); content: ""; pointer-events: none; }
+        .winner-jar-rim { position: absolute; z-index: 2; top: -.85rem; right: 12%; left: 12%; height: 1.45rem; border: 3px solid #d5bd71; border-radius: 9999px; background: linear-gradient(#f4e3a0, #c59d42); box-shadow: 0 3px 6px rgba(0,0,0,.25); }
+        .winner-jar-scroll { position: relative; z-index: 1; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .25rem .4rem .5rem; scrollbar-color: #b89036 transparent; scrollbar-width: thin; }
+        .winner-slip { border: 1px solid #d7ba67; border-radius: .75rem; background: rgba(255,251,235,.96); padding: .75rem; box-shadow: 0 3px 7px rgba(6,45,32,.14); overflow-wrap: anywhere; }
         @keyframes drum-motion { from { transform: translateY(-6px); } to { transform: translateY(6px); } }
         @media (prefers-reduced-motion: reduce) { .raffle-drum.is-spinning .drum-edge { animation: none; } }
         :fullscreen body { overflow-y: auto; padding: 1rem; }
@@ -91,22 +96,21 @@
                         <div id="drum-next" class="drum-row drum-edge" aria-hidden="true"></div>
                     </div>
                 </div>
-                <div class="rounded-2xl border-2 border-amber-300 bg-amber-50 p-5 text-emerald-950 min-h-40">
-                    <h2 class="font-bold text-lg">Winners</h2>
-                    <div id="winners" class="grid gap-2 mt-3" aria-live="polite"></div>
+                <div class="winner-jar" role="region" aria-labelledby="winner-heading">
+                    <div class="winner-jar-rim" aria-hidden="true"></div>
+                    <h2 id="winner-heading" class="relative z-10 font-bold text-lg">Winners</h2>
+                    <div id="winners" class="winner-jar-scroll grid gap-2 mt-3" aria-live="polite" aria-relevant="additions">
+                        @forelse($winners as $winner)
+                            <div class="winner-slip font-semibold" data-winner-id="{{ $winner->winner_id }}">{{ $winner->name }}@if($winner->designation) • {{ $winner->designation }}@endif</div>
+                        @empty
+                            <p data-empty-winners class="winner-slip text-emerald-800">Winners will appear here.</p>
+                        @endforelse
+                    </div>
                 </div>
             </div>
             <p class="text-center text-xs text-emerald-300">The drum shows all checked-in employees who have not won this round, including those ineligible for this prize. The server selects winners only from the eligible category.</p>
             <button id="refresh" type="button" class="fullscreen-hide hidden underline text-amber-300">Refresh current prize inventory</button>
         </section>
-    <section class="fullscreen-hide rounded-2xl border border-emerald-800 bg-[#062415] p-5">
-        <h2 class="font-bold text-amber-200">Recent winners</h2>
-        @forelse($recent as $winner)
-            <p class="text-sm mt-2">{{ $winner->name }} • {{ $winner->designation }}</p>
-        @empty
-            <p class="text-sm text-emerald-300 mt-2">No official winners yet.</p>
-        @endforelse
-    </section>
 </main>
 <script>
     const audio = document.getElementById('backgroundMusic');
@@ -180,6 +184,11 @@
         const shufflingName = document.getElementById('shuffling-name');
         const shufflingDesignation = document.getElementById('shuffling-designation');
         const winners = document.getElementById('winners');
+        winners.scrollTop = winners.scrollHeight;
+        const renderedWinnerIds = new Set(Array.from(
+            winners.querySelectorAll('[data-winner-id]'),
+            winner => winner.dataset.winnerId
+        ));
         const pendingKey = @json('idsc-raffle-pending-'.config('raffle.mode'));
         let requestId = @json((string) \Illuminate\Support\Str::uuid());
         let generation = @json($state->generation);
@@ -226,13 +235,18 @@
                 localStorage.removeItem(pendingKey);
                 error.classList.add('hidden');
                 settingsHelp.classList.add('hidden');
-                winners.replaceChildren();
+                winners.querySelector('[data-empty-winners]')?.remove();
                 data.winners.forEach(person => {
+                    const winnerId = String(person.winner_id);
+                    if (renderedWinnerIds.has(winnerId)) return;
                     const card = document.createElement('div');
-                    card.className = 'border-b border-amber-300 py-2 font-semibold';
+                    card.className = 'winner-slip font-semibold';
+                    card.dataset.winnerId = winnerId;
                     card.textContent = [person.name, person.designation].filter(Boolean).join(' • ');
                     winners.appendChild(card);
+                    renderedWinnerIds.add(winnerId);
                 });
+                winners.scrollTop = winners.scrollHeight;
                 shufflingName.textContent = data.winners[0]?.name || '';
                 shufflingDesignation.textContent = data.winners[0]?.designation || '';
                 previousName.textContent = ''; nextName.textContent = '';
@@ -314,7 +328,6 @@
                 if (!Number.isInteger(data.shuffle_id) || data.shuffle_id < 1) throw new Error('Unable to secure the shuffle. Please try again.');
                 generation = data.generation;
                 shuffleId = data.shuffle_id;
-                winners.replaceChildren();
                 let index = 0;
                 let autoStopReady = false;
                 const renderDrum = () => {

@@ -160,11 +160,14 @@ class OfficialRaffleController extends Controller
 
     public function screen(Request $request, OfficialRaffle $raffle): View
     {
-        $recent = DB::table('official_raffle_winners')
+        $winners = DB::table('official_raffle_winners')
             ->join('participants', 'participants.id', '=', 'official_raffle_winners.participant_id')
-            ->join('prize_items', 'prize_items.id', '=', 'official_raffle_winners.prize_item_id')
-            ->orderByDesc('official_raffle_winners.id')->limit(30)
-            ->get(['participants.name', 'participants.designation', 'prize_items.name as prize_name', 'prize_items.tier']);
+            ->orderBy('official_raffle_winners.id')
+            ->get([
+                'official_raffle_winners.id as winner_id',
+                'participants.name',
+                'participants.designation',
+            ]);
         $prizes = $raffle->remainingPrizes();
         $requestedPrizeId = $request->query('prize_id');
         $selectedPrize = is_string($requestedPrizeId) && ctype_digit($requestedPrizeId)
@@ -175,7 +178,7 @@ class OfficialRaffleController extends Controller
             'state' => $raffle->state(),
             'selectedPrize' => $selectedPrize,
             'prizes' => $prizes,
-            'recent' => $recent,
+            'winners' => $winners,
         ]);
     }
 

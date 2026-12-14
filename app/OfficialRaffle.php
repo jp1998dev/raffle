@@ -445,6 +445,11 @@ class OfficialRaffle
         return DB::table('official_raffle_winners')
             ->join('participants', 'participants.id', '=', 'official_raffle_winners.participant_id')
             ->where('batch_id', $requestId)->orderBy('official_raffle_winners.id')
-            ->get(['participants.id', 'participants.name', 'participants.designation']);
+            ->get([
+                'participants.id',
+                'participants.name',
+                'participants.designation',
+                'official_raffle_winners.id as winner_id',
+            ]);
     }
 }
