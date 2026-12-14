@@ -83,6 +83,8 @@ overwrite edited roster details.
    The drum cycles through all checked-in employees who have not won the current
    round, even if they are ineligible for the selected prize; the server selects
    winners only from that prize's eligible pool.
+   The winners jar shows the current draw's winners and clears when the next
+   shuffle starts; the full history remains in Prize Configuration and the audit.
    Use Full screen for a simplified display; Escape or Exit full screen restores it.
    General prizes can be drawn in any order; President prizes follow
    the general draw. Each attendee can win once in the general draw, and eligible

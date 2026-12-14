@@ -100,11 +100,7 @@
                     <div class="winner-jar-rim" aria-hidden="true"></div>
                     <h2 id="winner-heading" class="relative z-10 font-bold text-lg">Winners</h2>
                     <div id="winners" class="winner-jar-scroll grid gap-2 mt-3" aria-live="polite" aria-relevant="additions">
-                        @forelse($winners as $winner)
-                            <div class="winner-slip font-semibold" data-winner-id="{{ $winner->winner_id }}">{{ $winner->name }}@if($winner->designation) • {{ $winner->designation }}@endif</div>
-                        @empty
-                            <p data-empty-winners class="winner-slip text-emerald-800">Winners will appear here.</p>
-                        @endforelse
+                        <p class="winner-slip text-emerald-800">Winners from this draw will appear here.</p>
                     </div>
                 </div>
             </div>
@@ -184,11 +180,6 @@
         const shufflingName = document.getElementById('shuffling-name');
         const shufflingDesignation = document.getElementById('shuffling-designation');
         const winners = document.getElementById('winners');
-        winners.scrollTop = winners.scrollHeight;
-        const renderedWinnerIds = new Set(Array.from(
-            winners.querySelectorAll('[data-winner-id]'),
-            winner => winner.dataset.winnerId
-        ));
         const pendingKey = @json('idsc-raffle-pending-'.config('raffle.mode'));
         let requestId = @json((string) \Illuminate\Support\Str::uuid());
         let generation = @json($state->generation);
@@ -235,16 +226,12 @@
                 localStorage.removeItem(pendingKey);
                 error.classList.add('hidden');
                 settingsHelp.classList.add('hidden');
-                winners.querySelector('[data-empty-winners]')?.remove();
+                winners.replaceChildren();
                 data.winners.forEach(person => {
-                    const winnerId = String(person.winner_id);
-                    if (renderedWinnerIds.has(winnerId)) return;
                     const card = document.createElement('div');
                     card.className = 'winner-slip font-semibold';
-                    card.dataset.winnerId = winnerId;
                     card.textContent = [person.name, person.designation].filter(Boolean).join(' • ');
                     winners.appendChild(card);
-                    renderedWinnerIds.add(winnerId);
                 });
                 winners.scrollTop = winners.scrollHeight;
                 shufflingName.textContent = data.winners[0]?.name || '';
@@ -328,6 +315,7 @@
                 if (!Number.isInteger(data.shuffle_id) || data.shuffle_id < 1) throw new Error('Unable to secure the shuffle. Please try again.');
                 generation = data.generation;
                 shuffleId = data.shuffle_id;
+                winners.replaceChildren();
                 let index = 0;
                 let autoStopReady = false;
                 const renderDrum = () => {

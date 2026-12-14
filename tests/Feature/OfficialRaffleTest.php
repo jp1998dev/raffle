@@ -63,7 +63,7 @@ class OfficialRaffleTest extends TestCase
             ->assertSee('id="prize" value="'.$prize.'" data-remaining="2"', false);
     }
 
-    public function test_draw_screen_loads_all_recorded_winners_into_the_jar(): void
+    public function test_draw_screen_starts_with_an_empty_jar_but_retains_recorded_winners(): void
     {
         $admin = $this->admin(false, false);
         $prize = $this->prize('A', 'Appreciation', 32, 10);
@@ -97,8 +97,12 @@ class OfficialRaffleTest extends TestCase
 
         $response = $this->actingAs($admin)->get(route('admin.raffle.screen'))->assertOk();
 
-        $response->assertSee('Employee 1')->assertSee('Employee 31');
-        $this->assertSame(31, substr_count($response->getContent(), 'class="winner-slip font-semibold"'));
+        $response->assertSee('Winners from this draw will appear here.')
+            ->assertDontSee('Employee 1')
+            ->assertDontSee('Employee 31');
+        $this->assertDatabaseCount('official_raffle_winners', 31);
+        $this->get(route('admin.raffle.settings'))->assertOk()
+            ->assertSee('Employee 1')->assertSee('Employee 31');
     }
 
     public function test_shuffle_allows_legacy_winner_flags_and_excludes_invalid_employee_groups(): void
