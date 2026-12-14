@@ -45,6 +45,24 @@ class OfficialRaffleTest extends TestCase
         ]);
     }
 
+    public function test_prize_selection_is_in_the_controller_dashboard_not_the_draw_screen(): void
+    {
+        $admin = $this->admin(false, false);
+        $prize = $this->prize('A', 'Appreciation', 2, 10);
+
+        $this->actingAs($admin)->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('id="controller-prize"', false)
+            ->assertSee('name="prize_id"', false)
+            ->assertSee('A - A (2 remaining)');
+
+        $this->get(route('admin.raffle.screen', ['prize_id' => $prize]))
+            ->assertOk()
+            ->assertDontSee('Prize category and item')
+            ->assertDontSee('A - A (2 remaining)')
+            ->assertSee('id="prize" value="'.$prize.'" data-remaining="2"', false);
+    }
+
     public function test_preflight_rejects_inventory_mismatch_and_non_admin_approval(): void
     {
         $approver = $this->admin(true, false);

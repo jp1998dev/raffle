@@ -33,6 +33,7 @@
         <div class="fullscreen-hide"><h1 class="text-2xl font-bold text-amber-200">IDSC Christmas and Year-End Party</h1>
             <p class="text-emerald-300">Hawaiian Aloha • December 14, 2026</p></div>
         <div class="flex flex-wrap gap-3 text-sm">
+            <a href="{{ route('admin.dashboard') }}#raffle-controller" class="fullscreen-hide underline text-amber-300">Controller dashboard</a>
             <a href="{{ route('admin.raffle.settings') }}" class="fullscreen-hide underline text-amber-300">Prize settings</a>
             <button type="button" id="fullscreen" class="underline text-amber-300">Full screen</button>
             <button type="button" id="music" class="fullscreen-hide underline text-amber-300">Play music</button>
@@ -59,13 +60,7 @@
                 <p role="status" class="rounded-lg border border-amber-700 p-3">No prizes are available to draw. <a class="underline text-amber-300" href="{{ route('admin.raffle.settings') }}">Review prize settings and planned counts.</a></p>
             @endif
             <div class="grid md:grid-cols-3 gap-3">
-                <label class="text-sm">Prize category and item
-                    <select id="prize" class="block w-full mt-1 p-3 rounded-lg bg-emerald-950 border border-emerald-700">
-                        @foreach($prizes as $prize)
-                            <option value="{{ $prize->id }}" data-tier="{{ $prize->tier }}" data-remaining="{{ $prize->draw_remaining }}">{{ $prize->tier }}: {{ $prize->code }} - {{ $prize->name }} ({{ $prize->draw_remaining }} remaining)</option>
-                        @endforeach
-                    </select>
-                </label>
+                <input type="hidden" id="prize" value="{{ $selectedPrize->id ?? '' }}" data-remaining="{{ $selectedPrize->draw_remaining ?? 0 }}">
                 <label class="text-sm">Expected winners for this draw
                     <input id="count" type="number" min="1" value="1" class="block w-full mt-1 p-3 rounded-lg bg-emerald-950 border border-emerald-700">
                 </label>
@@ -87,7 +82,7 @@
             <p class="text-sm text-emerald-300">Automatic stop waits for the selected time and for every name to appear. You can stop manually at any time.</p>
             <div id="error" role="alert" class="hidden rounded-lg border border-red-600 bg-red-950 p-3"></div>
             <a href="{{ route('admin.raffle.settings') }}" id="settings-help" class="hidden underline text-amber-300">Review prize settings and planned winner counts</a>
-            <div id="status" role="status" class="text-center text-xl text-amber-200">Choose a prize to begin.</div>
+            <div id="status" role="status" class="text-center text-xl text-amber-200">{{ $selectedPrize ? 'Ready to shuffle.' : 'Choose a prize in the controller dashboard to begin.' }}</div>
             <div class="draw-display grid lg:grid-cols-2 gap-6 items-center py-4">
                 <div id="drum" class="raffle-drum w-full" aria-label="Raffle name drum">
                     <div class="drum-window">
@@ -102,7 +97,7 @@
                 </div>
             </div>
             <p class="text-center text-xs text-emerald-300">The drum shows all checked-in employees who have not won this round, including those ineligible for this prize. The server selects winners only from the eligible category.</p>
-            <button id="refresh" type="button" class="fullscreen-hide hidden underline text-amber-300">Refresh inventory</button>
+            <button id="refresh" type="button" class="fullscreen-hide hidden underline text-amber-300">Refresh current prize inventory</button>
         </section>
     <section class="fullscreen-hide rounded-2xl border border-emerald-800 bg-[#062415] p-5">
         <h2 class="font-bold text-amber-200">Recent winners</h2>
@@ -200,12 +195,11 @@
             stopMode.disabled = disabled; autoStopSeconds.disabled = disabled;
         };
         const updateCount = () => {
-            const remaining = Number(prize.selectedOptions[0]?.dataset.remaining || 0);
+            const remaining = Number(prize.dataset.remaining || 0);
             count.max = remaining;
             if (remaining && Number(count.value) > remaining) count.value = remaining;
-            start.disabled = !remaining;
+            start.disabled = !prize.value || !remaining;
         };
-        prize.addEventListener('change', updateCount);
         updateCount();
         const settingsHelp = document.getElementById('settings-help');
         const showError = message => { error.textContent = message; error.classList.remove('hidden'); settingsHelp.classList.remove('hidden'); };
@@ -244,20 +238,12 @@
                 previousName.textContent = ''; nextName.textContent = '';
                 status.textContent = 'Congratulations to the winners!';
                 requestId = data.next_request_id;
-                prize.replaceChildren();
-                data.prizes.forEach(item => {
-                    const option = document.createElement('option');
-                    const remaining = item.draw_remaining;
-                    option.value = item.id;
-                    option.dataset.tier = item.tier;
-                    option.dataset.remaining = remaining;
-                    option.textContent = `${item.tier}: ${item.code} - ${item.name} (${remaining} remaining)`;
-                    prize.appendChild(option);
-                });
+                const selectedPrize = data.prizes.find(item => Number(item.id) === Number(prize.value));
+                prize.dataset.remaining = selectedPrize?.draw_remaining || 0;
                 setControlsDisabled(false);
                 stop.textContent = 'Stop and draw';
                 updateCount();
-                if (!prize.value) status.textContent = 'Congratulations to the winners! All prizes have been drawn.';
+                if (!Number(prize.dataset.remaining)) status.textContent = 'This prize is fully drawn. Return to the controller dashboard to select another.';
                 if (autoMusic.checked) {
                     audio.pause();
                     activeAudio = winnerAudio;
@@ -295,7 +281,7 @@
             error.classList.add('hidden');
             settingsHelp.classList.add('hidden');
             const n = Number(count.value);
-            if (!prize.value || !Number.isInteger(n) || n < 1 || n > Number(prize.selectedOptions[0].dataset.remaining)) {
+            if (!prize.value || !Number.isInteger(n) || n < 1 || n > Number(prize.dataset.remaining)) {
                 showError('Select a prize and a valid number within its remaining stock.'); return;
             }
             const seconds = Number(autoStopSeconds.value);

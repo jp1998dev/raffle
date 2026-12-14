@@ -42,10 +42,11 @@ class RaffleController extends Controller
             ->get(['id', 'name', 'designation']);
 
         $eligibleCount = Participant::whereNotNull('source_employee_id')->where('is_registered', true)->where('has_won', false)->count();
+        $prizes = $raffle->remainingPrizes();
 
         $view = view('admin.dashboard', compact(
             'totalParticipants', 'registeredCount', 'totalWinners',
-            'eligibleCount', 'recentRegistered', 'employees', 'search', 'attendance'
+            'eligibleCount', 'recentRegistered', 'employees', 'search', 'attendance', 'prizes'
         ) + [
             'raffleState' => $raffle->state(),
         ]);

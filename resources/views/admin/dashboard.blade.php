@@ -282,11 +282,23 @@
                 </div>
             </div>
 
-            <div class="bg-[#052012] border border-emerald-700/40 p-8 rounded-3xl space-y-4 shadow-2xl">
+            <div id="raffle-controller" class="bg-[#052012] border border-emerald-700/40 p-8 rounded-3xl space-y-4 shadow-2xl">
                 <h2 class="text-2xl font-serif font-bold text-amber-200">Separate Raffle Screen</h2>
-                <p class="text-sm text-emerald-300">An admin selects the prize and number of winners, then starts and stops the shuffle.</p>
-                <a href="{{ route('admin.raffle.screen') }}" target="_blank" rel="noopener" class="inline-block bg-emerald-700 hover:bg-emerald-600 text-white font-bold px-5 py-3 rounded-xl">Open raffle screen in a new tab</a>
-                <p class="text-xs break-all text-emerald-300">{{ route('admin.raffle.screen') }}</p>
+                <p class="text-sm text-emerald-300">Choose the prize here in the controller area. The participant-facing draw screen will not show the prize selector.</p>
+                <form action="{{ route('admin.raffle.screen') }}" method="GET" target="_blank" rel="noopener" class="space-y-3">
+                    <label for="controller-prize" class="block text-sm">Prize category and item
+                        <select id="controller-prize" name="prize_id" required class="block w-full mt-1 p-3 rounded-lg bg-emerald-950 border border-emerald-700">
+                            <option value="">Choose a confirmed prize</option>
+                            @foreach($prizes as $prize)
+                                <option value="{{ $prize->id }}">{{ $prize->tier }}: {{ $prize->code }} - {{ $prize->name }} ({{ $prize->draw_remaining }} remaining)</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <button type="submit" @disabled($prizes->isEmpty()) class="inline-block bg-emerald-700 hover:bg-emerald-600 text-white font-bold px-5 py-3 rounded-xl disabled:opacity-50">Open raffle screen in a new tab</button>
+                </form>
+                @if($prizes->isEmpty())
+                    <p role="status" class="text-xs text-amber-300">No confirmed prizes with remaining draws are available.</p>
+                @endif
                 <p class="text-xs text-emerald-300">Use Full screen on the draw page. The moving names are a display; the server selects the eligible winners when Stop and draw is pressed.</p>
             </div>
         </div>

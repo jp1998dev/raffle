@@ -158,15 +158,25 @@ class OfficialRaffleController extends Controller
         return back()->with('success', 'Raffle inputs approved and locked.');
     }
 
-    public function screen(OfficialRaffle $raffle): View
+    public function screen(Request $request, OfficialRaffle $raffle): View
     {
         $recent = DB::table('official_raffle_winners')
             ->join('participants', 'participants.id', '=', 'official_raffle_winners.participant_id')
             ->join('prize_items', 'prize_items.id', '=', 'official_raffle_winners.prize_item_id')
             ->orderByDesc('official_raffle_winners.id')->limit(30)
             ->get(['participants.name', 'participants.designation', 'prize_items.name as prize_name', 'prize_items.tier']);
+        $prizes = $raffle->remainingPrizes();
+        $requestedPrizeId = $request->query('prize_id');
+        $selectedPrize = is_string($requestedPrizeId) && ctype_digit($requestedPrizeId)
+            ? $prizes->firstWhere('id', (int) $requestedPrizeId)
+            : null;
 
-        return view('admin.raffle-draw', ['state' => $raffle->state(), 'prizes' => $raffle->remainingPrizes(), 'recent' => $recent]);
+        return view('admin.raffle-draw', [
+            'state' => $raffle->state(),
+            'selectedPrize' => $selectedPrize,
+            'prizes' => $prizes,
+            'recent' => $recent,
+        ]);
     }
 
     public function candidates(Request $request, OfficialRaffle $raffle): JsonResponse
