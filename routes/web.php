@@ -3,6 +3,7 @@
 use App\Http\Controllers\AdminLoginController;
 use App\Http\Controllers\OfficialRaffleController;
 use App\Http\Controllers\RaffleController;
+use App\Http\Controllers\SpecialDrawController;
 use Illuminate\Support\Facades\Route;
 
 // Public Registration
@@ -18,6 +19,9 @@ Route::post('/admin/login', [AdminLoginController::class, 'store'])->middleware(
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'can:access-admin'])->group(function () {
     Route::post('/logout', [AdminLoginController::class, 'destroy'])->name('logout');
     Route::get('/', [RaffleController::class, 'dashboard'])->name('dashboard');
+    Route::get('/special-draws', [SpecialDrawController::class, 'index'])->name('special-draws.index');
+    Route::post('/special-draws', [SpecialDrawController::class, 'store'])->name('special-draws.store');
+    Route::get('/special-draws/{id}', [SpecialDrawController::class, 'show'])->whereNumber('id')->name('special-draws.show');
     Route::post('/upload-csv', [RaffleController::class, 'uploadCSV'])->name('upload-csv');
     Route::get('/employee-template', [RaffleController::class, 'downloadTemplate'])->name('employee-template');
     Route::get('/employees/{id}/edit', [RaffleController::class, 'editEmployee'])->whereNumber('id')->name('employees.edit');

@@ -258,6 +258,7 @@
                     </h2>
                     <p class="text-sm text-emerald-300">Configure confirmed inventory and planned winner counts before starting the draw.</p>
                     <a href="{{ route('admin.raffle.settings') }}" class="block text-center bg-amber-500 text-emerald-950 font-bold py-3 rounded-xl">Configure prizes and counts</a>
+                    <a href="{{ route('admin.special-draws.index') }}" class="block text-center bg-emerald-700 hover:bg-emerald-600 text-white font-bold py-3 rounded-xl">Special draw and ranking</a>
                 </div>
 
                 <!-- Employee Import -->

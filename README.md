@@ -49,6 +49,14 @@ edit imported employee details before the raffle is locked. The employee ID,
 check-in and winner records are preserved; re-importing the same employee ID can
 overwrite edited roster details.
 
+## Special draw
+
+From the admin dashboard, open **Special draw and ranking**, enter a title and up
+to 100 names (one per line), then draw to randomly rank every entry. The result
+and previous special draws remain available after refresh. Identical names are
+separate entries. Special draws do not change official raffle winners, eligibility,
+prize stock, or quotas. Run the new database migration when deploying the update.
+
 ## Official raffle
 
 1. Import the employee master and have attendees check in on the registration page.
